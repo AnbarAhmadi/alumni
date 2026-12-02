@@ -37,12 +37,16 @@ model User {
   graduationYear Int?
   role           Role    @default(STUDENT)
   // A bcrypt hash, never the password. Never returned, logged or shown (ddd.md).
-  passwordHash   String
+  // Null for an account made with Google (Week 11): it has no password until a reset sets one.
+  passwordHash   String?
+  // Week 11: Google's stable user id ("sub"), once the account is linked to Google. Never returned.
+  googleId       String? @unique
 
   // Relations only (no columns in users): see job_postings and applications below.
-  jobPostings  JobPosting[]
-  applications Application[]
-  sessions     Session[]
+  jobPostings    JobPosting[]
+  applications   Application[]
+  sessions       Session[]
+  passwordResets PasswordReset[]
 
   @@map("users")
 }
@@ -58,6 +62,20 @@ model Session {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("sessions")
+}
+
+// Password reset tokens (Week 11, ddd.md, Password reset). Only the SHA-256 hash of the token is
+// stored, never the token. Valid 1 hour, single use (usedAt). Deleting the user deletes their tokens.
+model PasswordReset {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_resets")
 }
 
 model Announcement {

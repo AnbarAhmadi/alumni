@@ -47,7 +47,7 @@ try {
     // Sessions and applications first, then job postings, then the other tables, and the id counters
     // are reset. PostgreSQL only lets a referenced table (users, job_postings) be emptied
     // in the same TRUNCATE as the tables that point to it, so it is one statement.
-    await tx.$executeRaw`TRUNCATE TABLE "sessions", "applications", "job_postings", "users", "announcements" RESTART IDENTITY`;
+    await tx.$executeRaw`TRUNCATE TABLE "password_resets", "sessions", "applications", "job_postings", "users", "announcements" RESTART IDENTITY`;
 
     const users = await tx.user.createManyAndReturn({ data: buildUsers(USER_COUNT), select: { id: true } });
     const announcements = await tx.announcement.createMany({ data: buildAnnouncements(ANNOUNCEMENT_COUNT) });

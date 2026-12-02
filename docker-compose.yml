@@ -16,6 +16,14 @@ services:
       # Connection string for the db service below.
       # The app reads DATABASE_URL (via lib/prisma.ts) and keeps all its data in PostgreSQL.
       DATABASE_URL: postgresql://${POSTGRES_USER:?Set POSTGRES_USER in .env (copy .env.example to .env)}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (copy .env.example to .env)}@db:5432/${POSTGRES_DB:-alumni}
+      # Mail settings (Week 11), passed through from .env. Optional: empty means mail isn't
+      # set up, and /admin/mail says which ones are missing; the app still starts.
+      MAILTRAP_API_TOKEN: ${MAILTRAP_API_TOKEN:-}
+      MAILTRAP_INBOX_ID: ${MAILTRAP_INBOX_ID:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      APP_URL: ${APP_URL:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     # Start the app only after the database passes its healthcheck.
     depends_on:
       db:

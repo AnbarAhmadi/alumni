@@ -42,6 +42,9 @@ This project is being built incrementally over the semester. Status is updated w
 - [x] **Week 10:** Navigation by role: one menu list (`lib/navigation.ts`) built from the access rules, so the header shows only pages you may open (logged out: Home, About, Announcements, Log in, Register; logged in: also Users, My profile, your name with a role label and Log out; admins also Admin), with the current page marked (`aria-current="page"`). See Navigation in [ddd.md](ddd.md)
 - [x] **Week 10:** My pages: `/me` (My profile: your details with a role label, an edit form for full name, school and graduation year, and Change password, which logs out your other devices) and `/me/applications` (your applications with title, company, status and date, Withdraw, or "No applications yet."), always for the logged-in user only; the menu's "My profile" now links to `/me`, next to "My applications"
 - [x] **Week 10:** Jobs: `/jobs` (logged in, "Jobs" in the menu) lists every job posting, newest first, with title, company, city and who posted it, and an Apply button, or a disabled "Applied" once you applied; applying is always as the logged-in user with status `applied`, a second application to the same posting is refused, and "No postings yet." when there are none
+- [x] **Week 11:** Mail through an outside service (Mailtrap's Email Sandbox), built in three layers: Controller -> `MailService` (`services/`) -> `MailtrapProvider` (`providers/`); `/admin/mail` (admin only, "Mail" on `/admin`) sends a test mail (recipient, subject, message) and shows the result under the form; `POST /api/mail/test` does the same as JSON (Swagger, logger). Settings in `.env`; without them the app still runs and says what is missing. See Layers and Outside services below
+- [x] **Week 11:** Welcome mail and password reset: after a successful registration a short welcome mail is sent (a failed mail never stops registration; it is only logged). A new `password_resets` table (migration `20261202154135_add_password_resets`), `/forgot-password` ("Forgot your password?" on `/login`; always the same answer, "If this email has an account, we sent a link.") and `/reset-password?token=...` (new password and confirm; a wrong, expired or used link says so), with `POST /api/forgot-password` and `POST /api/reset-password`. Tokens are 32 random bytes, only their SHA-256 hash is stored, valid 1 hour, single use; a reset logs the user out on every device. See Password reset below
+- [x] **Week 11:** Login with Google (OAuth 2.0): "Log in with Google" on `/login` and `/register` (an outlined button under an "or" line) -> `GET /login/google` (a state cookie, then Google) -> `GET /login/google/callback` (checks the state, accepts only verified emails, logs in a linked account or links one with the same email). Migration `20261202180701_add_google_login` adds `users.googleId` and makes `passwordHash` optional (an account made with Google has no password and gets the same generic login error). A new person finishes on `/login/google/complete` (full name, Alumni or Student, graduation year, school; the Google email read-only), gets an account with no password and is logged in. After login: the `next` page, else home. See Login with Google below
 
 ### Upcoming
 
@@ -51,7 +54,7 @@ This project is being built incrementally over the semester. Status is updated w
 - [ ] **My Profile:** graduates keep their own contact and career details up to date
 - [ ] **Mentorship:** connect current students with graduates
 - [ ] **Events & Reunions, Careers & Jobs, News & Success Stories, Contact** pages (shown as "Coming soon" on the home page today)
-- [ ] **Accounts:** rate limiting of login attempts, email verification and password reset
+- [ ] **Accounts:** rate limiting of login and forgot-password attempts, and email verification
 - [ ] **Data export:** export records to CSV and Excel
 
 ---
@@ -71,6 +74,7 @@ This project is being built incrementally over the semester. Status is updated w
 | Logging and errors | `lib/withLogger.ts` and `lib/notFound.ts` (Week 7) | One log line per API request, one JSON 404 shape, a safe `500` answer and `logs/error.log`; password hashes are redacted from every log (`lib/redact.ts`, Week 10) |
 | Password hashing | `bcryptjs` (Week 10) | Pure JavaScript bcrypt (no native build), cost 10; only the hash is stored |
 | Sessions | `lib/session.ts`, `models/Session.ts` (Week 10) | No extra service: a `sessions` table and an `httpOnly` cookie; the token is 32 random bytes and only its SHA-256 hash is stored (`node:crypto`) |
+| Mail (Week 11) | Mailtrap Email Sandbox API, through `fetch` | No extra package and no SMTP: `providers/MailtrapProvider.ts` sends one HTTPS request; `services/MailService.ts` holds the logic |
 | API documentation | OpenAPI 3.0 + Swagger UI | The spec is written in `app/api/swagger/openapi.ts`; Swagger UI is loaded from the unpkg CDN, so it needs an internet connection |
 | Code quality | ESLint 9 with `eslint-config-next` | Next.js core-web-vitals and TypeScript rules |
 | Package manager | npm | |
@@ -95,6 +99,9 @@ alumni/
 │   ├── globals.css                       # The one stylesheet, built from the DESIGN.md variables (colours, fonts, spacing, radius)
 │   ├── admin/                            # The admin panel (Week 10), admin only
 │   │   ├── page.tsx                      # /admin: the dashboard (users by role, counts, sections)
+│   │   ├── mail/                         # /admin/mail (Week 11): send a test mail
+│   │   │   ├── page.tsx                  # The page: missing-settings notice and the test mail form
+│   │   │   └── actions.ts                # Server action: adminSendTestMailAction (guardForm) -> AdminMailController
 │   │   └── users/
 │   │       ├── page.tsx                  # /admin/users: users with role dropdown, Edit, Delete and the safety-rule messages
 │   │       └── actions.ts                # Server actions: changeRoleAction, adminDeleteUserAction (guardForm)
@@ -102,7 +109,19 @@ alumni/
 │   │   └── page.tsx                      # About page (/about): what the system is for
 │   ├── login/                            # The login page (Week 10)
 │   │   ├── page.tsx                      # /login: "Log in" with the login form
-│   │   └── actions.ts                    # Server actions: loginAction (303 to /) and logoutAction (the header's Log out button)
+│   │   ├── actions.ts                    # Server actions: loginAction (303 to /) and logoutAction (the header's Log out button)
+│   │   └── google/
+│   │       ├── route.ts                  # GET /login/google → GoogleAuthController.start: state cookie, 303 to Google (Week 11)
+│   │       ├── callback/route.ts         # GET /login/google/callback → GoogleAuthController.callback (Week 11)
+│   │       └── complete/                 # /login/google/complete: "Complete your profile" for a new Google user (Week 11)
+│   │           ├── page.tsx              # The form (RegisterForm in Google mode), or back to /login without the cookie
+│   │           └── actions.ts            # completeGoogleAction (account, session, next) and cancelGoogleAction
+│   ├── forgot-password/                  # The forgot-password page (Week 11)
+│   │   ├── page.tsx                      # /forgot-password: one email field, always the same answer
+│   │   └── actions.ts                    # Server action: forgotPasswordAction -> PasswordResetController
+│   ├── reset-password/                   # The reset-password page (Week 11)
+│   │   ├── page.tsx                      # /reset-password?token=...: new password and confirm, or why the link doesn't work
+│   │   └── actions.ts                    # Server action: resetPasswordAction -> PasswordResetController
 │   ├── register/                         # The register page (Week 10)
 │   │   ├── page.tsx                      # /register: "Create an account" with the register form
 │   │   └── actions.ts                    # Server action: UserController.register, then 303 to /users/:id
@@ -134,6 +153,13 @@ alumni/
 │   │   │   └── route.ts                  # POST /api/logout → ApiAuthController.logout (Week 10)
 │   │   ├── me/
 │   │   │   └── route.ts                  # GET /api/me → ApiAuthController.me (Week 10)
+│   │   ├── forgot-password/
+│   │   │   └── route.ts                  # POST /api/forgot-password → ApiPasswordResetController.forgot (Week 11)
+│   │   ├── reset-password/
+│   │   │   └── route.ts                  # POST /api/reset-password → ApiPasswordResetController.reset (Week 11)
+│   │   ├── mail/
+│   │   │   └── test/
+│   │   │       └── route.ts              # POST /api/mail/test → ApiMailController.sendTest (Week 11, admin only)
 │   │   ├── users/
 │   │   │   ├── route.ts                  # GET and POST /api/users → ApiUserController
 │   │   │   └── [id]/
@@ -171,25 +197,41 @@ alumni/
 │   ├── Announcement.ts                   # Announcement type, validation, AnnouncementModel CRUD on the announcements table (Prisma)
 │   ├── JobPosting.ts                     # JobPosting type, validation, JobPostingModel CRUD on job_postings (used by /api/users/:id/jobs)
 │   ├── Session.ts                        # SessionModel: create, find by token hash and delete sessions rows (Week 10)
+│   ├── PasswordReset.ts                  # PasswordResetModel: create, find by token hash, redeem in one transaction (Week 11)
 │   └── Application.ts                    # Application type, validation, ApplicationModel CRUD on applications (used by the application endpoints)
 ├── controllers/                          # CONTROLLERS
 │   ├── ApiAuthController.ts              # For /api/login, /api/logout and /api/me: JSON with 200, 204, 400 and 401 (Week 10)
 │   ├── AuthController.ts                 # For the /login form, the Log out button and the header's current user (Week 10)
+│   ├── GoogleAuthController.ts           # For /login/google and its callback: the cookies and the 303 redirects (Week 11)
 │   ├── ApiUserController.ts              # For /api/users: calls UserModel and returns JSON with status codes
 │   ├── ApiUserJobController.ts           # For /api/users/:id/jobs: a user's job postings (JobPostingModel), JSON with status codes
 │   ├── ApiApplicationController.ts       # For /api/jobs/:id/applications and /api/users/:id/applications (409 for a repeat)
 │   ├── UserController.ts                 # For the /users forms and the edit page: calls UserModel and returns { ok, data, error, field }
 │   ├── ApiAnnouncementController.ts      # For /api/announcements: calls AnnouncementModel and returns JSON with status codes
+│   ├── PasswordResetController.ts        # For /forgot-password and /reset-password (Week 11)
+│   ├── ApiPasswordResetController.ts     # For POST /api/forgot-password and /api/reset-password: JSON 200, 400, 415 (Week 11)
+│   ├── welcomeMail.ts                    # The welcome mail after register, sent after the answer (Week 11)
+│   ├── AdminMailController.ts            # For /admin/mail: calls MailService, returns what the form shows (Week 11)
+│   ├── ApiMailController.ts              # For POST /api/mail/test: calls MailService, JSON 200, 400, 415, 502, 503 (Week 11)
 │   ├── AdminController.ts                # For /admin and /admin/users: counts, users with roles, change role, delete (Week 10)
 │   ├── AnnouncementController.ts         # For /announcements: calls AnnouncementModel and returns { ok, data, error, field }
 │   ├── HomeController.ts                 # For /: read-only counts and the newest announcements and job postings (Week 9)
 │   └── UserDirectoryController.ts        # For /users and /users/:id: read-only users with their alumni status (Week 9)
+├── services/                             # SERVICES (Week 11): the app logic for one outside job
+│   ├── MailService.ts                    # Checks input and settings, builds the mail, calls the provider, logs failures
+│   ├── mailTemplates.ts                  # The look of every mail: plain text and HTML with inline BRAND.md colours
+│   ├── PasswordResetService.ts           # Forgot and reset password: token, rules, the reset mail (Week 11)
+│   └── GoogleAuthService.ts              # Login with Google: state, verified email, find, link or new user (Week 11)
+├── providers/                            # PROVIDERS (Week 11): the only code that talks to an outside company
+│   ├── MailProvider.ts                   # The interface every mail provider follows (send, missingSettings)
+│   ├── MailtrapProvider.ts               # Mailtrap's Email Sandbox API (one HTTPS request)
+│   └── GoogleAuthProvider.ts             # Google OAuth 2.0: the sign-in address and the code exchange (plain HTTPS, Week 11)
 ├── components/                           # VIEWS (React components)
 │   ├── UserTable.tsx                     # Table of users: name (link), email, school, alumni badge, graduation year, Edit, Delete
 │   ├── UserDetails.tsx                   # Profile header: initials avatar, name, alumni badge, email, school, graduation year
 │   ├── UserForm.tsx                      # Create and edit form; shows errors under the right field (client component)
 │   ├── LoginForm.tsx                     # The login form: email kept on an error, the generic error under the form (client component, Week 10)
-│   ├── RegisterForm.tsx                  # The register form: every error under its field, graduation year only for Alumni (client component, Week 10)
+│   ├── RegisterForm.tsx                  # The register form: every error under its field, graduation year only for Alumni (client component, Week 10); also the Google complete form (no passwords, email read-only, Cancel; Week 11)
 │   ├── DeleteUserButton.tsx              # Delete button that asks "Delete <name>?" first (client component)
 │   ├── StatusPage.tsx                    # The shared look of the 404 and 500 pages: large serif code, one line, buttons
 │   ├── EmptyState.tsx                    # The one empty state: a dashed frame, one sentence, an optional button
@@ -198,6 +240,9 @@ alumni/
 │   ├── SiteFooter.tsx                    # The footer (layout and global-error)
 │   ├── friendlyError.ts                  # Turns model messages into plain form messages ("fullName" is required. -> Full name is required.)
 │   ├── JobPostingTable.tsx               # A user's job postings (title, company, city), or "No postings yet."
+│   ├── GoogleLoginButton.tsx             # The "or" line and "Log in with Google" (or "isn't set up yet") on /login and /register (Week 11)
+│   ├── PasswordResetForms.tsx            # The forgot-password and reset-password forms (client components, Week 11)
+│   ├── MailTestForm.tsx                  # The /admin/mail form: errors under the fields, the result under the form (Week 11)
 │   ├── AdminUserTable.tsx                # The /admin/users table: role dropdown with Save, Edit, Delete (Week 10)
 │   ├── AnnouncementList.tsx              # Announcements as cards, newest first: date badge, title, 2-line preview, Read more, Edit, Delete
 │   ├── AnnouncementDetails.tsx           # One announcement's date and full message; formats the createdAt date
@@ -210,13 +255,13 @@ alumni/
 │   ├── notFound.ts                       # The one JSON 404 answer of the API: { "error": "Not found", "reason": "..." } (Week 7)
 │   ├── parseBody.ts                      # Reads JSON, multipart/form-data and urlencoded bodies; turns age and ids into numbers
 │   ├── prisma.ts                         # The one shared Prisma Client (pg adapter), reused across hot reloads
-│   ├── redact.ts                         # Replaces bcrypt hashes with [redacted] in errors and logs (Week 10)
+│   ├── redact.ts                         # Replaces bcrypt hashes (Week 10), the Mailtrap token and reset tokens (Week 11) with [redacted] in logs
 │   ├── session.ts                        # createSession, getCurrentUser, destroySession: the session cookie and token (Week 10)
-│   └── withLogger.ts                     # Wraps every /api route handler: one log line per request, safe 500 answer, logs/error.log (Week 7)
+│   └── withLogger.ts                     # Wraps every /api route handler: one log line per request, safe 500 answer, logs/error.log (Week 7); logServerError for handled failures (Week 11)
 ├── scripts/
 │   └── make-admin.mts                    # npm run make-admin -- <email>: makes a registered user an ADMIN (Week 10)
 ├── prisma/                               # Database structure (Prisma Migrate) and the development seed
-│   ├── schema.prisma                     # The five tables (users, announcements, job_postings, applications, sessions) and the Role enum, following ddd.md
+│   ├── schema.prisma                     # The six tables (users, announcements, job_postings, applications, sessions, password_resets) and the Role enum, following ddd.md
 │   ├── seed.mts                          # Development seed: fake users, announcements, job postings and applications
 │   ├── factories/                        # One Faker factory per table (fixed seed, so every run is the same)
 │   │   ├── userFactory.mts               # Fake users, with a role and the demo-only password hash
@@ -232,11 +277,13 @@ alumni/
 │       │   └── migration.sql             # Third migration (Week 10): Role enum, users.role and users.passwordHash, optional age; fills in existing users
 │       ├── 20261125071955_add_sessions/
 │       │   └── migration.sql             # Fourth migration (Week 10): the sessions table, with its foreign key to users
+│       ├── 20261202154135_add_password_resets/
+│       │   └── migration.sql             # Fifth migration (Week 11): the password_resets table, with its foreign key to users
 │       └── migration_lock.toml           # Records the database provider (postgresql); written by Prisma
 ├── proxy.ts                              # Runs before pages (Week 10): no session cookie on a protected page -> 303 to /login?next=...
 ├── prisma.config.ts                      # Prisma CLI settings: schema and migrations paths, DATABASE_URL from .env
 ├── eslint.config.mjs                     # ESLint setup (Next.js recommended rules + TypeScript rules)
-├── next.config.ts                        # Next.js settings (output: "standalone"; experimental.authInterrupts for forbidden(), Week 10)
+├── next.config.ts                        # Next.js settings (output: "standalone"; experimental.authInterrupts for forbidden(), Week 10; /reset-password left out of the dev request log, Week 11)
 ├── tsconfig.json                         # TypeScript settings; "@/..." imports start at the project root
 ├── package.json                          # Project name, npm scripts and dependencies
 ├── package-lock.json                     # Exact installed versions of the dependencies
@@ -244,7 +291,7 @@ alumni/
 ├── Dockerfile                            # Multi-stage build of the app image (node:24-alpine, standalone server, non-root user)
 ├── docker-compose.yml                    # Services: web (the app) and db (PostgreSQL 17 with the postgres_data volume)
 ├── .dockerignore                         # Keeps node_modules, .next, .git, .env files and Postman files out of the image
-├── .env.example                          # Example database settings with development defaults; copy to .env (never commit .env)
+├── .env.example                          # Example settings (database, and the mail names with placeholders, Week 11); copy to .env (never commit .env)
 ├── AGENTS.md                             # Notes for AI coding tools about this Next.js version (written by next dev)
 ├── CLAUDE.md                             # Points to AGENTS.md
 ├── ddd.md                                # Data design: data dictionary, types, validation, ER diagram, planned database
@@ -316,6 +363,64 @@ Both models have the same CRUD functions (`getAll`, `getById`, `create`, `update
 
 ---
 
+## 🧱 Layers (Week 11)
+
+Work that needs an outside company (for example sending mail) goes through three layers:
+
+| Layer | Job | Where |
+| --- | --- | --- |
+| **Controller** | Handles the request: reads the input, calls the service, and decides the answer (JSON or a page result). It knows nothing about the outside company. | `controllers/` |
+| **Service** | Holds the app logic for one outside job, for example "send the welcome mail": which mail, to whom, with which text. It calls a provider and never talks to the outside company itself. | `services/` |
+| **Provider** | The **only** code that talks to the outside company (its API or SDK, its settings from `.env`). It offers a small, plain function such as `send({ to, subject, text })`. | `providers/` |
+
+```
+Request
+   │
+   ▼
+Controller ──► Model ──► PostgreSQL        (data, as today)
+   │
+   └────────► Service ──► Provider ──► Outside company (Mailtrap)
+```
+
+**Switching provider changes only the provider file.** Every provider follows one interface (`providers/MailProvider.ts`: `send()` and `missingSettings()`), so moving from Mailtrap to another mail company means writing a new file in `providers/` and changing the one line in `services/MailService.ts` that picks it; no controller and no other service code changes.
+
+**Built (Week 11) for mail:** `/admin/mail` → `app/admin/mail/actions.ts` → `AdminMailController` → `MailService` → `MailtrapProvider`, and `POST /api/mail/test` → `ApiMailController` → the same `MailService`. No controller imports a provider.
+
+**How it fits with MVC.** The existing controller → model flow stays as it is: models are still the only code that touches the database. The service layer sits next to the models, not in front of them: a controller calls a model for data and a service for an outside job. A service may get what it needs (for example the user's name and email) from the controller, and it never uses the Prisma Client.
+
+---
+
+## 🌐 Outside services (Week 11)
+
+| Service | Company | Used for | Code | Settings in `.env` (names only) |
+| --- | --- | --- | --- | --- |
+| Mailing | Mailtrap (Email Sandbox API) | **Built:** a test mail an admin sends from `/admin/mail` or `POST /api/mail/test`; a welcome mail after register; the reset-password mail (Week 11) | `services/MailService.ts`, `services/mailTemplates.ts` (the mail logic and look) and `providers/MailtrapProvider.ts` (the Mailtrap code) | `MAILTRAP_API_TOKEN`, `MAILTRAP_INBOX_ID`, `MAIL_FROM`, `APP_URL` |
+| Login with Google | Google (OAuth 2.0, authorization-code flow) | **Built:** "Log in with Google" on `/login` and `/register`; logs in a linked account, links an account with the same verified email, or lets a new person complete their profile on `/login/google/complete`. See Login with Google below and ddd.md | `services/GoogleAuthService.ts` (the rules) and `providers/GoogleAuthProvider.ts` (the Google code, plain HTTPS) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `APP_URL` |
+
+- The values go only in `.env`, which is never committed; `.env.example` has the same names with placeholders.
+- **The app starts and runs without them.** They are read only when a mail is sent. `/admin/mail` then shows a notice naming the missing settings (names only), sending answers "Mail isn't set up yet.", and the API answers `503` with the missing names.
+- **Failures:** if Mailtrap refuses the mail or can't be reached (10 s timeout), the page says "The mail could not be sent. Try again later." and the API answers `502`. The details (Mailtrap's status and error text) go to the terminal and `logs/error.log`. The API token is never shown, returned or logged (`lib/redact.ts` also replaces it with `[redacted]`).
+- **Mail look:** each mail has a plain-text part and a small HTML part with inline styles in the BRAND.md colours (email clients ignore stylesheets): the "Homecoming" wordmark, a white card with an accent top bar, the message, and a footer link to `APP_URL`.
+
+### Set up mail
+
+1. Create a free Mailtrap account and open **Sandboxes** (Email Testing). Open your sandbox: its id is the number in the address, `https://mailtrap.io/sandboxes/<id>`.
+2. Create an API token (Mailtrap: **Settings → API Tokens**) with access to that sandbox.
+3. Add these four lines to your `.env` (never to `.env.example`, never committed):
+
+   | Variable | Value |
+   | --- | --- |
+   | `MAILTRAP_API_TOKEN` | The token from step 2 (secret) |
+   | `MAILTRAP_INBOX_ID` | The sandbox id from step 1 (digits only) |
+   | `MAIL_FROM` | The sender address, for example `homecoming@example.com` |
+   | `APP_URL` | The site's address for the link in the mails, for example `http://localhost:3000` |
+
+4. Restart `npm run dev` (or `docker compose up -d --build`: `docker-compose.yml` passes the four variables to the `web` service, empty if not set).
+5. Log in as an admin, open `/admin/mail` (or "Mail" on `/admin`) and send a test mail. It appears in your Mailtrap sandbox. From a terminal: `curl -b cookies.txt -X POST http://localhost:3000/api/mail/test -H "Content-Type: application/json" -d '{"to":"you@example.com","subject":"Hello","message":"A test."}'`.
+- **Mailtrap's sandbox only catches test mail.** Every mail sent through the sandbox lands in the Mailtrap inbox of the project, where it can be read; it never reaches a real inbox. This is on purpose for development: no real person gets a mail by mistake.
+
+---
+
 ## 🧭 All Routes
 
 ### Web pages
@@ -325,8 +430,13 @@ Both models have the same CRUD functions (`getAll`, `getById`, `create`, `update
 | `/` | GET | Home page: a hero band, the number of users, announcements and job postings (read from the database), the 3 newest announcements and job postings, and a "Coming soon" line. If the database can't be reached, it still shows, with a short message instead of the numbers |
 | `/about` | GET | About Homecoming: why it exists, what you can do today, what comes next |
 | `/register` | GET | "Create an account" (Week 10): full name, email, password, confirm password, Alumni or Student, graduation year (shown only for Alumni) and an optional school |
-| `/register` | POST (form) | Register. On success, the new user is logged in (Week 10) and gets a `303` redirect to their page `/users/:id`. On an error, the same form again with what was typed (except the passwords) and each error under its field, in `--color-danger`; a taken email shows "An account with this email already exists." |
-| `/login` | GET | "Log in" (Week 10): email and password, and a link to `/register` |
+| `/register` | POST (form) | Register. On success, the new user is logged in (Week 10), gets a welcome mail (Week 11; a failed mail never stops registration) and gets a `303` redirect to their page `/users/:id`. On an error, the same form again with what was typed (except the passwords) and each error under its field, in `--color-danger`; a taken email shows "An account with this email already exists." |
+| `/login` | GET | "Log in" (Week 10): email and password, a "Forgot your password?" link (Week 11) and a link to `/register` |
+| `/login/google` | GET | Week 11: "Log in with Google". Sets a state cookie and answers `303` to Google's sign-in page; without the Google settings, `303` to `/login` with "Login with Google isn't set up yet." |
+| `/login/google/callback` | GET | Week 11: Google sends the browser back here. A wrong or missing state is refused (`303` to `/login` with a message). Otherwise logs in (`303` to `next` or `/`) or sends a new person to `/login/google/complete` |
+| `/login/google/complete` | GET, POST (form) | Week 11: "Complete your profile" for a new Google user: full name (Google's name to start), Alumni or Student, graduation year (Alumni only), school (optional), the Google email read-only; the register rules, errors under their fields. Create account: the account (no password), a session and a welcome mail, then `next` or home. Cancel, or no valid cookie (15 minutes): back to `/login` with a message |
+| `/forgot-password` | GET, POST (form) | "Forgot your password?" (Week 11): one email field. Sending it always shows "If this email has an account, we sent a link.", for a known and an unknown email alike; only a known one gets the mail |
+| `/reset-password?token=...` | GET, POST (form) | "Choose a new password" (Week 11), opened from the mail: new password (at least 8 characters) and confirm. A wrong, expired (after 1 hour) or used link shows why, with "Ask for a new link". On success: "Your password was changed. Every device was logged out." and a Log in button |
 | `/login` | POST (form) | Log in. On success, the session cookie and a `303` redirect to the home page. On a failure, the same form with the email kept (never the password) and "Email or password is wrong." in `--color-danger`, or "Email is required." / "Password is required." under the missing field |
 | Any page | POST (form) | The header's "Log out" button (only when logged in): deletes the session, clears the cookie and redirects (`303`) to the home page. Logged out, the header shows "Log in" and "Register"; logged in, the user's name (a link to their page) and "Log out" |
 | `/users` | GET | Table of all users (name, email, school, alumni badge, graduation year) , a count line ("20 users, 12 of them alumni."), and the "Add a user" form; "No users yet. Add the first one." when there are none |
@@ -337,6 +447,7 @@ Both models have the same CRUD functions (`getAll`, `getById`, `create`, `update
 | `/users/:id/edit` | POST (form) | Save changes (only the filled-in fields change) |
 | `/admin` | GET | Admin only (Week 10): the dashboard: users by role (admins, alumni, students), the number of announcements, job postings and applications, and the sections (Users; Announcements, Job postings and Applications come next) |
 | `/admin/users` | GET, POST (forms) | Admin only (Week 10): every user with name, email, role, alumni and graduation year; a role dropdown with Save, Edit (`/users/:id/edit`) and Delete. A safety rule that blocks a change is shown at the top in plain words, for example "You can't delete your own admin account." |
+| `/admin/mail` | GET, POST (form) | Admin only (Week 11): a test mail form (recipient, the admin's own email by default; subject; message). The result is shown under the form: "Test mail sent to … Open your Mailtrap sandbox to read it.", or a short reason. A notice at the top names any missing mail setting |
 | `/announcements` | GET | A count line ("5 announcements."), the announcements as cards, newest first (date, title, 2-line preview, Read more), and the "Post an announcement" form; "No announcements yet. Post the first one." when there are none |
 | `/announcements` | POST (form) | Post an announcement, or delete one from its card |
 | `/announcements/:id` | GET | One announcement: title, date and full message, a link back to the list, and Edit and Delete buttons |
@@ -358,8 +469,10 @@ The `POST` rows are form submissions handled by server actions. An unknown or in
 | PATCH | `/api/users/:id` | Any of `fullName`, `email`, `age`, `school` (at least one) | `200` updated user | `400`, `404`, `409`, `415` |
 | DELETE | `/api/users/:id` | — | `204` no body | `404` not found, `409` a safety rule: an admin can't delete their own account, and the last admin can't be deleted (Week 10) |
 | PATCH | `/api/users/:id/role` (Week 10, admin only) | `role`: `ADMIN`, `ALUMNI` or `STUDENT` | `200` the user with the new role (never a hash) | `400` missing or unknown role, `401`, `403`, `404`, `409` the last admin can't be demoted, `415` |
-| POST | `/api/register` (Week 10) | `fullName`, `email`, `password` (at least 8 characters), `confirmPassword` (the same), `role` (`ALUMNI` or `STUDENT`), `graduationYear` (required for `ALUMNI`, 1950 to the current year; not allowed for `STUDENT`), `school` (optional) | `201` the new user with `role`, `isAlumni` and `graduationYear`, never the password or its hash | `400` the first invalid field (`role: "ADMIN"` too), `409` email already used, `415` unsupported Content-Type |
+| POST | `/api/register` (Week 10) | `fullName`, `email`, `password` (at least 8 characters), `confirmPassword` (the same), `role` (`ALUMNI` or `STUDENT`), `graduationYear` (required for `ALUMNI`, 1950 to the current year; not allowed for `STUDENT`), `school` (optional) | `201` the new user with `role`, `isAlumni` and `graduationYear`, never the password or its hash; a welcome mail is sent after the answer (Week 11) | `400` the first invalid field (`role: "ADMIN"` too), `409` email already used, `415` unsupported Content-Type |
 | POST | `/api/login` (Week 10) | `email`, `password` (both required) | `200` the user (as for register, never a hash) and a `Set-Cookie` with `homecoming_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, 7 days; `Secure` in production) | `400` a field is missing (`field`), `401` `{ "error": "Email or password is wrong." }` for an unknown email or a wrong password, `415` |
+| POST | `/api/forgot-password` (Week 11) | `email` (required, valid format) | `200` `{ "message": "If this email has an account, we sent a link." }`, always the same, whether or not the account exists | `400` email missing or malformed (`field`), `415` |
+| POST | `/api/reset-password` (Week 11) | `token` (from the mail), `password` (at least 8 characters), `confirmPassword` (the same) | `200` `{ "message": "Your password was changed. Log in with your new password." }`; every session of the user is deleted | `400` `"This reset link isn't valid."`, `"…has expired."` or `"…was already used."` (`field: "token"`), or a password rule; `415` |
 | POST | `/api/logout` (Week 10) | — (the cookie) | `204`, the session row deleted and the cookie cleared; also `204` when not logged in | — |
 | GET | `/api/me` (Week 10) | — (the cookie) | `200` the logged-in user | `401` `{ "error": "Not logged in." }` without a cookie, or for an unknown or expired session (an expired one is deleted and its cookie cleared) |
 | GET | `/api/users/:id/jobs` | — | `200` array of that user's job postings | `404` user not found |
@@ -368,6 +481,7 @@ The `POST` rows are form submissions handled by server actions. An unknown or in
 | POST | `/api/jobs/:id/applications` | None: the body isn't read (Week 10). The applicant is always the logged-in user and the status is always `applied`; a `userId` or `status` sent is ignored. The posting comes from the URL | `201` new application | `401` not logged in, `404` posting not found, `409` this user already applied to this posting |
 | PATCH | `/api/applications/:id` (Week 10) | `status` (required, not empty); a `userId` or `jobPostingId` is ignored. Only the owner of the posting or an admin, never the applicant | `200` updated application | `400` missing or empty `status`, `401`, `403`, `404` application not found, `415` |
 | GET | `/api/jobs/:id/applications` | — | `200` the applications to the posting, each with `user` (`id`, `fullName`) | `404` posting not found |
+| POST | `/api/mail/test` (Week 11, admin only) | `to` (a valid email), `subject` (at most 150 characters), `message` (at most 5000 characters), all required | `200` `{ "sent": true, "to": "...", "messageIds": [...] }` | `400` a field breaks a rule (`field`), `401`, `403`, `415`, `502` Mailtrap refused or can't be reached, `503` `{ "error": "Mail isn't set up yet.", "missing": [...] }` (names only) |
 | GET | `/api/announcements` | — | `200` array of announcements | — |
 | POST | `/api/announcements` | `title`, `content` (required), `author` (optional) | `201` new announcement | `400` invalid data, `415` unsupported Content-Type |
 | GET | `/api/announcements/:id` | — | `200` announcement | `404` not found |
@@ -421,17 +535,18 @@ With the app running (`npm run dev`), open the Swagger UI:
 
 The raw OpenAPI spec is at http://localhost:3000/api/swagger/openapi.json. Swagger UI is loaded from the unpkg CDN, so the page needs an internet connection.
 
-Swagger groups the routes into eleven tags:
+Swagger groups the routes into twelve tags:
 
 - **Users:** the JSON API. Each operation shows its request body (as JSON or form-data), its response codes and examples. Use **Try it out** to send real requests from the browser.
 - **Register:** `POST /api/register` (Week 10), with an example for every `400` rule and the `409`.
-- **Login:** `POST /api/login`, `POST /api/logout` and `GET /api/me` (Week 10). Try it out uses the browser's cookie, so after `POST /api/login` the other two work as that user.
+- **Login:** `POST /api/login`, `POST /api/logout` and `GET /api/me` (Week 10), and `POST /api/forgot-password` and `POST /api/reset-password` (Week 11). Try it out uses the browser's cookie, so after `POST /api/login` the other two work as that user.
 - **Admin (views):** the admin panel pages `/admin` and `/admin/users` (Week 10). The role change itself is `PATCH /api/users/{id}/role` under Users.
 - **Job postings:** a user's job postings, `GET` and `POST /api/users/{id}/jobs`. The user comes from the URL.
 - **Applications:** `POST` and `GET /api/jobs/{id}/applications` (apply, and list the applicants with their names) and `GET /api/users/{id}/applications` (the postings a user applied to).
 - **Users (views):** the `/users` HTML pages and their forms, and the `/register` page. The form submissions are server actions, so they are documented but can't be sent with Try it out.
 - **Announcements:** the announcements JSON API, documented the same way as Users.
 - **Announcements (views):** the `/announcements` HTML pages and their forms.
+- **Mail:** `POST /api/mail/test` (Week 11), with the `200`, `400`, `502` and `503` answers. `/admin/mail` is under Admin (views).
 - **Health:** `/api/health`.
 - **Examples:** `/hello`, `/hello/{name}` and `/sum/{number1}/{number2}`.
 
@@ -496,9 +611,43 @@ Every user has one role, stored in `users.role`:
 | Log in | `/login` (back to `?next=<path>` afterwards, relative paths only) | `POST /api/login` |
 | Log out | The "Log out" button in the header (a POST form) | `POST /api/logout` |
 | Who am I | The header shows your name and role | `GET /api/me` |
+| Forgot password (Week 11) | `/forgot-password` ("Forgot your password?" on `/login`) | `POST /api/forgot-password` |
+| Reset password (Week 11) | `/reset-password?token=...` (the link in the mail) | `POST /api/reset-password` |
+| Log in with Google (Week 11) | "Log in with Google" on `/login` (`/login/google`) | — (a browser flow only) |
 
 - **Passwords:** only a bcrypt hash (`bcryptjs`, cost 10) is stored in `users.passwordHash`, never the password. The hash is never returned, shown or logged. An unknown email and a wrong password get the same answer: "Email or password is wrong."
 - **Sessions:** login makes a random token (32 bytes) and sends it in the `homecoming_session` cookie (`httpOnly`, `SameSite=Lax`, `Secure` in production). The `sessions` table keeps only the token's SHA-256 hash. A session lasts **7 days**. Logging out deletes its row and clears the cookie; an expired session is rejected and deleted. Changing your password on `/me` deletes your other sessions and keeps the current one.
+
+### Password reset (Week 11)
+
+- **Forgot password:** `/forgot-password` or `POST /api/forgot-password` always answers "If this email has an account, we sent a link.", so nobody can find out which emails have an account. Only when the account exists is a token made and a mail sent with `<APP_URL>/reset-password?token=...`; this runs after the answer, so the timing doesn't tell either.
+- **Token:** 32 random bytes; only its SHA-256 hash is stored (`password_resets.tokenHash`); valid **1 hour**; **single use** (`usedAt`, set in one transaction).
+- **Reset:** a new password of at least 8 characters, confirmed. The new bcrypt hash is stored, the token is marked used (and any other open token of the user), and **all** of the user's sessions are deleted. A wrong, expired or used token gets its own clear message.
+- **Never logged or returned:** the token, its hash and the passwords. `/reset-password` is left out of Next's development request log, and `lib/redact.ts` replaces `token=...` in any log line.
+- **Without mail settings** nothing breaks: the answer is the same, and the failure is only logged. To test without Mailtrap, see the reset rows with `docker compose exec db psql -U alumni -d alumni -c 'SELECT id, "userId", "expiresAt", "usedAt" FROM password_resets;'` (the token itself is only in the mail).
+
+### Login with Google (Week 11)
+
+- **Flow:** "Log in with Google" on `/login` or `/register` opens `/login/google`, which makes a random state, keeps it (and a safe `next`) in `httpOnly` cookies (10 minutes) and sends the browser to Google. Google comes back to `/login/google/callback?code=...&state=...`; the state must equal the cookie (else refused, nobody is logged in), then the code is exchanged for Google's ID token (`sub`, `email`, `email_verified`, `name`).
+- **Accounts:** an account already linked to this Google id is logged in (the normal 7-day session). Else an account with the same email is linked (`users.googleId`) and logged in. Else a new person goes to `/login/google/complete`; their Google details wait in a signed `httpOnly` cookie for 15 minutes (never in the URL) and nothing is stored until they press Create account. The form uses the register rules (ADMIN is not offered); the email can't be changed. After login: the `next` page if there was one, else home.
+- **Refused:** an email Google hasn't verified, an account already linked to another Google id, a cancelled sign-in or Cancel on the complete page, an expired or changed Google cookie. Each goes back to `/login` with a message.
+- **Without the settings:** `/login` and `/register` show "Login with Google isn't set up yet." instead of the button, and `/login/google` sends you back to `/login` with that message. Nothing crashes.
+- **No password:** an account made with Google has `passwordHash` empty. Password login answers the same "Email or password is wrong." (`401`); Forgot password can set a password.
+- **Roles:** a new account gets `STUDENT` or `ALUMNI` like register; an admin can change it on `/admin/users`.
+- **Never logged or shown:** the code, the tokens, the state and the client secret. `/login/google` is left out of Next's development request log, `withLogger` logs only the path, and `lib/redact.ts` replaces `code=`, `state=` and token values and the secret.
+- **Limitations:** no rate limiting of Google logins (as for password login). The Google app is in **testing mode** for the course: only the Google accounts added as test users can log in, and Google shows an "unverified app" notice.
+
+### Set up Login with Google
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create (or choose) a project.
+2. **APIs & Services -> OAuth consent screen:** user type **External**, app name "Homecoming", your email as support and developer contact. Leave the app in **Testing** and add your own Google account (and your testers') under **Test users**.
+3. **APIs & Services -> Credentials -> Create credentials -> OAuth client ID:** type **Web application**. Under **Authorized redirect URIs** add `http://localhost:3000/login/google/callback` (`<APP_URL>/login/google/callback`; it must match `APP_URL` exactly).
+4. Copy the **Client ID** and **Client secret** into `.env` (never into `.env.example`):
+   | Setting | Value |
+   | --- | --- |
+   | `GOOGLE_CLIENT_ID` | The client id (ends in `.apps.googleusercontent.com`) |
+   | `GOOGLE_CLIENT_SECRET` | The client secret; never logged or shown |
+5. Make sure `APP_URL=http://localhost:3000` is set, then restart `npm run dev` (settings are read when the app starts). "Log in with Google" now shows on `/login` and `/register`.
 
 ### Access rules
 
@@ -506,10 +655,10 @@ Every page, form and API endpoint has exactly one rule, in **one rules map, `lib
 
 | Rule | Pages and forms | API |
 | --- | --- | --- |
-| **public** | `/`, `/about`, `/login`, `/register`, `/announcements`, `/announcements/:id`, the 404, 403 and 500 pages, Log out | `POST /api/login`, `/api/register`, `/api/logout`; `GET /api/announcements(/:id)`; Swagger; `/api/health`, `/hello`, `/sum` (no data) |
+| **public** | `/`, `/about`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/login/google` and its callback (Week 11), `/announcements`, `/announcements/:id`, the 404, 403 and 500 pages, Log out | `POST /api/login`, `/api/register`, `/api/logout`, `/api/forgot-password`, `/api/reset-password` (Week 11); `GET /api/announcements(/:id)`; Swagger; `/api/health`, `/hello`, `/sum` (no data) |
 | **logged in** | `/users`, `/users/:id`, `/jobs` and Apply, `/me` and its forms, `/me/applications` and Withdraw (always your own data) | `GET /api/me`, `/api/users`, `/api/users/:id`, `/api/users/:id/jobs`; `POST /api/jobs/:id/applications` (as yourself, status `applied`) |
 | **owner or admin** | `/users/:id/edit` and its form; Delete a user | `PUT`/`PATCH`/`DELETE /api/users/:id`; `GET /api/users/:id/applications`; `GET /api/jobs/:id/applications` and `PATCH /api/applications/:id` (the posting's owner, never the applicant) |
-| **admin only** | `/admin` and its sections and forms; "Add a user"; "Post an announcement", `/announcements/:id/edit` and Delete an announcement | `POST /api/users`, `PATCH /api/users/:id/role`, `POST /api/users/:id/jobs`, `PATCH`/`DELETE /api/jobs/:id`, `DELETE /api/applications/:id`, `POST /api/announcements`, `PUT`/`PATCH`/`DELETE /api/announcements/:id` |
+| **admin only** | `/admin` and its sections and forms (`/admin/mail` too, Week 11); "Add a user"; "Post an announcement", `/announcements/:id/edit` and Delete an announcement | `POST /api/mail/test`, `POST /api/users`, `PATCH /api/users/:id/role`, `POST /api/users/:id/jobs`, `PATCH`/`DELETE /api/jobs/:id`, `DELETE /api/applications/:id`, `POST /api/announcements`, `PUT`/`PATCH`/`DELETE /api/announcements/:id` |
 
 **What happens otherwise.** Pages: not logged in → `303` to `/login?next=<path>`; wrong role or not the owner → the 403 page. API: `401` `{ "error": "Not logged in." }` or `403` `{ "error": "Forbidden", "reason": "..." }`, both logged by `withLogger`.
 
@@ -519,7 +668,7 @@ Every page, form and API endpoint has exactly one rule, in **one rules map, `lib
 
 - **Navigation by role:** the header's menu comes from one list, `lib/navigation.ts`, and shows an item only if `can()` from `lib/access.ts` allows its page. Logged out: Home, About, Announcements, Log in, Register. `STUDENT` and `ALUMNI`: Home, About, Announcements, Users, Jobs, My profile, My applications, and your name with a role label and Log out. `ADMIN`: the same plus Admin. The current page is marked with `aria-current="page"`.
 - **Your pages** (always the session user, never an id from the URL or a form): `/me` shows your details, an edit form for full name, school and graduation year (not email or role), and Change password. `/me/applications` lists your applications with Withdraw. `/jobs` lists every posting with Apply, or "Applied" once you applied (a second application is refused).
-- **Admin panel** (admin only, "Admin" in the menu): `/admin` (users by role and the counts), `/admin/users` (change a role, edit, delete), `/admin/announcements` (post, edit, delete), `/admin/jobs` (create for a chosen owner, edit, delete) and `/admin/applications` (change the status to applied, reviewed, hired or rejected, or delete). Safety rules in the model: an admin can't delete their own account, and the last admin can't be demoted or deleted.
+- **Admin panel** (admin only, "Admin" in the menu): `/admin` (users by role and the counts), `/admin/users` (change a role, edit, delete), `/admin/announcements` (post, edit, delete), `/admin/jobs` (create for a chosen owner, edit, delete) and `/admin/applications` (change the status to applied, reviewed, hired or rejected, or delete) and `/admin/mail` (send a test mail, Week 11). Safety rules in the model: an admin can't delete their own account, and the last admin can't be demoted or deleted.
 
 ### Try it
 
@@ -531,7 +680,9 @@ Every page, form and API endpoint has exactly one rule, in **one rules map, `lib
 
 - **No rate limiting:** login attempts are not limited, so passwords can be guessed without a slowdown.
 - **No CSRF tokens:** forms and the API rely on the `SameSite=Lax` session cookie (and the Origin check Next.js does for server actions); there is no separate CSRF token.
-- **No email verification and no password reset:** anyone can register with any email address, and a forgotten password can't be reset.
+- **No rate limiting of forgot-password (Week 11):** a reset link can be asked for any number of times; each request makes a new token and sends a new mail.
+- **Login with Google (Week 11):** no rate limiting either, and the Google app is in testing mode for the course (only its listed test users can log in).
+- **No email verification:** anyone can register with any email address. A forgotten password can be reset since Week 11.
 - **Hiding is only looks:** a menu item or button you may not use is hidden, but the guard on the page, form or endpoint is the real check.
 
 ---
@@ -571,10 +722,12 @@ New pages, after:
 - **A refused form without JavaScript shows the 404 page.** When the access guard refuses a form sent by a browser without JavaScript, Next.js renders its "not found" page instead of the 403 page. With JavaScript it is the 403 page. Either way nothing is changed.
 - **An expired cookie redirects with `307`.** Without a cookie, a protected page answers `303` to `/login` (from `proxy.ts`); with a cookie that no longer works, the page itself redirects, and Next.js uses `307` there.
 - **No rate limiting.** Nothing limits how many login attempts can be made, so passwords can be guessed without a slowdown.
-- **No email verification.** Anyone can register with any email address, including one that isn't theirs. There is no password reset either.
+- **No rate limiting of forgot-password.** A reset link can be asked for any number of times, so someone could fill an inbox with reset mails.
+- **No email verification.** Anyone can register with any email address, including one that isn't theirs (a password reset exists since Week 11).
+- **Old reset tokens stay in the table.** Used and expired rows of `password_resets` are kept until the seed (or a later clean-up job) removes them; they can't be used again.
 - **Old sessions are deleted only when used.** An expired session's row is removed the next time its cookie is sent; rows of browsers that never come back stay until the seed (or a later clean-up job) removes them.
 - **Demo-only password.** Every seeded user (and every user that existed before the Week 10 migration) has the password **`homecoming-demo`**. It is for development only, is written in this README and in the code, and must never be used for a real account or on a hosted database.
-- **Users from `/api/users` and the `/users` form can't sign in.** They get the hash of a random password, and there is no password reset yet.
+- **Users from `/api/users` and the `/users` form can't sign in at first.** They get the hash of a random password; they can choose one with "Forgot your password?" (Week 11).
 - **The edit form can't clear a field.** Empty fields keep their old value, so `school` can't be removed from the web form. A `PUT` through the API replaces the whole user.
 - **No search, sorting or paging** on the users list.
 - **No automated tests yet.** Routes have been checked by hand, with curl, Postman and Swagger.
@@ -640,8 +793,14 @@ cp .env.example .env
 | `POSTGRES_PASSWORD` | That user's password | `change_me` (a placeholder only; put your own secret password in `.env`) |
 | `POSTGRES_DB` | The database that the `db` service creates | `alumni` |
 | `DATABASE_URL` | Connection string used on your computer (host `localhost`) by the app (`npm run dev`), the migrations and the seed; keep it in sync with the three values above | `postgresql://alumni:change_me@localhost:5432/alumni` |
+| `MAILTRAP_API_TOKEN` (Week 11) | The Mailtrap API token; secret, never logged. Optional: without it, mail isn't set up | `your_mailtrap_api_token` (placeholder) |
+| `MAILTRAP_INBOX_ID` (Week 11) | The id of your Mailtrap sandbox (digits) | `your_sandbox_id` (placeholder) |
+| `MAIL_FROM` (Week 11) | The sender address of the mails | `homecoming@example.com` |
+| `APP_URL` (Week 11) | The site's address, for the link in the mails and Google's redirect address | `http://localhost:3000` |
+| `GOOGLE_CLIENT_ID` (Week 11) | The Google OAuth client id. Optional: without it, Login with Google isn't set up | `your_google_client_id` (placeholder) |
+| `GOOGLE_CLIENT_SECRET` (Week 11) | The Google OAuth client secret; never logged | `your_google_client_secret` (placeholder) |
 
-- Inside Docker, `docker-compose.yml` builds the web container's own `DATABASE_URL` (host `db`) from the three `POSTGRES_*` values; it doesn't use the one in `.env`. The app reads only `DATABASE_URL` (in `lib/prisma.ts`).
+- Inside Docker, `docker-compose.yml` builds the web container's own `DATABASE_URL` (host `db`) from the three `POSTGRES_*` values; it doesn't use the one in `.env`. The four mail settings and the two Google settings are passed through from `.env` to the `web` service (empty when not set). See Set up mail.
 - **`.env` is git-ignored and must never be committed.** It is your real, local file.
 - **`.env.example` is the committed template.** It contains only development values and no real secrets. When a new variable is needed, add it there with a comment.
 - `docker-compose.yml` has **no default user or password**, so no password is in it. If `POSTGRES_USER` or `POSTGRES_PASSWORD` is missing, Docker Compose stops with a message such as `Set POSTGRES_PASSWORD in .env (copy .env.example to .env)`. Only `POSTGRES_DB` has a default (`alumni`).
@@ -730,7 +889,7 @@ The app's own users and announcements are stored in this database too, so they s
 
 A migration is a versioned SQL file that changes the database structure (for example, creates a table), so every copy of the database can be brought to the same structure step by step.
 
-The tables are defined in `prisma/schema.prisma`, and Prisma Migrate turns them into SQL in `prisma/migrations/`. The first migration, `init`, creates the `users` and `announcements` tables; the second, `add_job_postings_applications` (Week 6), adds `job_postings` and `applications`; the third, `add_user_roles_and_passwords` (Week 10), adds the `Role` enum, `users.role` and `users.passwordHash`, makes `users.age` optional, and gives the existing users a role (user 1 `ADMIN`, the others `ALUMNI` or `STUDENT`) and the hash of the demo-only password `homecoming-demo`; the fourth, `add_sessions` (Week 10), adds the `sessions` table for login. Prisma runs on your computer, so it needs `DATABASE_URL` in `.env` (see Environment Variables).
+The tables are defined in `prisma/schema.prisma`, and Prisma Migrate turns them into SQL in `prisma/migrations/`. The first migration, `init`, creates the `users` and `announcements` tables; the second, `add_job_postings_applications` (Week 6), adds `job_postings` and `applications`; the third, `add_user_roles_and_passwords` (Week 10), adds the `Role` enum, `users.role` and `users.passwordHash`, makes `users.age` optional, and gives the existing users a role (user 1 `ADMIN`, the others `ALUMNI` or `STUDENT`) and the hash of the demo-only password `homecoming-demo`; the fourth, `add_sessions` (Week 10), adds the `sessions` table for login; the fifth, `add_password_resets` (Week 11), adds the `password_resets` table. Prisma runs on your computer, so it needs `DATABASE_URL` in `.env` (see Environment Variables).
 
 ```bash
 docker compose up -d db        # start only the database
@@ -770,13 +929,13 @@ docker compose up -d db
 docker compose ps db
 ```
 
-**3. Run the migrations.** This applies every migration in `prisma/migrations/` that the database doesn't have yet. On a fresh database it creates all five tables: `users`, `announcements`, `job_postings`, `applications` and `sessions`.
+**3. Run the migrations.** This applies every migration in `prisma/migrations/` that the database doesn't have yet. On a fresh database it creates all six tables: `users`, `announcements`, `job_postings`, `applications`, `sessions` and `password_resets`.
 
 ```bash
 npx prisma migrate deploy
 ```
 
-**4. Run the seed.** First generate the Prisma Client (it is git-ignored, so a fresh clone doesn't have it). Then fill the tables with fake development data: the seed empties all five tables (so everyone is logged out) and inserts 20 fake users (`ALUMNI` or `STUDENT`, no `ADMIN`; all with the **demo-only** password `homecoming-demo`, never for real accounts), 5 fake announcements, 2 or 3 job postings for each of the first 10 users (25 in total), and 30 applications between random users and postings (never the same pair twice), made with Faker using a fixed seed, so every run gives the same rows. Running it again never adds duplicates. It refuses to run when `NODE_ENV` is `production`. **The seed is for development only:** it deletes everything and inserts fake people with the demo-only password, and it creates **no admin** (see step 6). See [ddd.md](ddd.md).
+**4. Run the seed.** First generate the Prisma Client (it is git-ignored, so a fresh clone doesn't have it). Then fill the tables with fake development data: the seed empties all six tables (so everyone is logged out and every reset link stops working) and inserts 20 fake users (`ALUMNI` or `STUDENT`, no `ADMIN`; all with the **demo-only** password `homecoming-demo`, never for real accounts), 5 fake announcements, 2 or 3 job postings for each of the first 10 users (25 in total), and 30 applications between random users and postings (never the same pair twice), made with Faker using a fixed seed, so every run gives the same rows. Running it again never adds duplicates. It refuses to run when `NODE_ENV` is `production`. **The seed is for development only:** it deletes everything and inserts fake people with the demo-only password, and it creates **no admin** (see step 6). See [ddd.md](ddd.md).
 
 ```bash
 npx prisma generate

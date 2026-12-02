@@ -32,21 +32,33 @@ function log(request: Request, status: number, start: number) {
   console.log(`${time()} ${request.method} ${route(request)} ${status} ${ms} ms`);
 }
 
-// Appends one entry to logs/error.log, creating logs/ if needed: timestamp,
-// method, route, message and stack trace. A failure here is only reported in
-// the terminal; it never reaches the client or stops the server.
-async function writeErrorLog(request: Request, err: unknown, details: string) {
-  const message = redactSecrets(err instanceof Error ? err.message.trim() : String(err));
+// Appends one entry to logs/error.log, creating logs/ if needed: timestamp, where it
+// happened (method and route, or a name such as "MailService"), message and details.
+// A failure here is only reported in the terminal; it never reaches the client or stops the server.
+async function appendErrorLog(where: string, message: string, details: string) {
   const entry =
-    `=== ${new Date().toISOString()} ${request.method} ${route(request)}\n` +
-    `Message: ${message}\n` +
-    `Stack:\n${details}\n\n`;
+    `=== ${new Date().toISOString()} ${where}\n` +
+    `Message: ${redactSecrets(message)}\n` +
+    `Stack:\n${redactSecrets(details)}\n\n`;
   try {
     await mkdir(LOG_DIR, { recursive: true });
     await appendFile(ERROR_LOG, entry, "utf8");
   } catch (writeErr) {
     console.error(`${time()} could not write ${ERROR_LOG}: ${writeErr instanceof Error ? writeErr.message : writeErr}`);
   }
+}
+
+async function writeErrorLog(request: Request, err: unknown, details: string) {
+  const message = err instanceof Error ? err.message.trim() : String(err);
+  await appendErrorLog(`${request.method} ${route(request)}`, message, details);
+}
+
+// For a failure that is handled (the client gets a friendly answer) but must still be
+// recorded with its details, e.g. a mail the provider refused (Week 11). Secrets are
+// redacted (lib/redact.ts). Used by the services; never throws.
+export async function logServerError(where: string, message: string, details: string) {
+  console.error(`${time()} ${where} ${redactSecrets(message)}\n${redactSecrets(details)}`);
+  await appendErrorLog(where, message, details);
 }
 
 function internalServerError() {

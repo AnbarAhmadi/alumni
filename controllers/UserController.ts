@@ -2,6 +2,7 @@
 // (create, update, delete). Reading the list and the profile goes through
 // UserDirectoryController. Returns plain data or a result object; no JSON or HTTP
 // response code. All data access goes through UserModel.
+import { welcomeAfterAnswer } from "@/controllers/welcomeMail";
 import {
   ConflictError,
   RegistrationError,
@@ -53,7 +54,9 @@ export async function create(formData: FormData): Promise<Result<User>> {
 // On an error, errors lists every invalid field (a taken email is one error on "email").
 export async function register(formData: FormData): Promise<Result<UserAccount>> {
   try {
-    return { ok: true, data: await UserModel.register(formDataToObject(formData)) };
+    const user = await UserModel.register(formDataToObject(formData));
+    welcomeAfterAnswer(user); // Week 11: never changes the result
+    return { ok: true, data: user };
   } catch (err) {
     if (err instanceof RegistrationError) return { ok: false, error: err.message, field: err.field, errors: err.errors };
     if (err instanceof ValidationError || err instanceof ConflictError) {

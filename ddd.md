@@ -4,7 +4,7 @@
 
 Back to [README.md](README.md)
 
-> This document describes the **database design** for five tables: `users` and `announcements`, `job_postings` and `applications`, and `sessions` (Week 10, migration `20261125071955_add_sessions`). All five exist in the database; `job_postings` and `applications` were added in Week 6 by the migration `20261021223924_add_job_postings_applications`. Week 10 added `role` and `passwordHash` to `users` and made `age` optional (migration `20261125065612_add_user_roles_and_passwords`), with the register page and `POST /api/register`. Some parts of the design are not in the code yet (for example the role permissions, which wait for login); the **Status in the code** column of section 3 shows this for every field, and the last section, **Differences between this design and the current code**, lists every place where the design and the code don't match.
+> This document describes the **database design** for six tables: `users` and `announcements`, `job_postings` and `applications`, `sessions` (Week 10, migration `20261125071955_add_sessions`) and `password_resets` (Week 11, migration `20261202154135_add_password_resets`). All six exist in the database; `job_postings` and `applications` were added in Week 6 by the migration `20261021223924_add_job_postings_applications`. Week 10 added `role` and `passwordHash` to `users` and made `age` optional (migration `20261125065612_add_user_roles_and_passwords`), with the register page and `POST /api/register`. Some parts of the design are not in the code yet (for example the role permissions, which wait for login); the **Status in the code** column of section 3 shows this for every field, and the last section, **Differences between this design and the current code**, lists every place where the design and the code don't match.
 >
 > **The app uses the database.** `models/User.ts`, `models/Announcement.ts`, `models/JobPosting.ts` and `models/Application.ts` read and write the PostgreSQL tables through Prisma Client (`lib/prisma.ts`). `npx prisma db seed` fills the tables with fake development data. The app's API and forms still use some older field names, which the model maps to the columns (see the Differences section).
 
@@ -46,9 +46,10 @@ Types are PostgreSQL types. "Required" means `NOT NULL`. Section 3 shows which f
 | `isAlumni` | `boolean` | Yes | No | `false` |
 | `graduationYear` | `integer` | No | No | `NULL` |
 | `role` (Week 10) | `Role` (PostgreSQL enum: `ADMIN`, `ALUMNI`, `STUDENT`) | Yes | No | `'STUDENT'` |
-| `passwordHash` (Week 10) | `text` | Yes | No | — (a bcrypt hash, never the password) |
+| `passwordHash` (Week 10) | `text` | No (since Week 11) | No | `NULL` for an account made with Google; else a bcrypt hash, never the password |
+| `googleId` (Week 11) | `text` | No | **Yes** (`users_googleId_key`) | `NULL` (Google's stable user id, `sub`, once the account is linked) |
 
-`passwordHash` must **never appear in any API or page output** (see the Data Access Rule).
+`passwordHash` and `googleId` (Week 11) must **never appear in any API or page output** (see the Data Access Rule).
 
 ### `announcements`
 
@@ -99,6 +100,19 @@ Types are PostgreSQL types. "Required" means `NOT NULL`. Section 3 shows which f
 | `expiresAt` | `timestamptz(3)` | Yes | No | — (set by the app: 7 days after login) |
 | `createdAt` | `timestamptz(3)` | Yes | No | `now()` (set by the database) |
 
+### `password_resets` (Week 11)
+
+**Primary key:** `id`. **Foreign key:** `userId` → `users.id`, `ON DELETE CASCADE`. **Unique:** `tokenHash` (`password_resets_tokenHash_key`).
+
+| Field | Type (PostgreSQL) | Required | Unique | Default |
+| --- | --- | --- | --- | --- |
+| `id` | `integer` (`SERIAL`) | Yes | Yes (primary key) | Next number from the sequence (`password_resets_id_seq`) |
+| `userId` | `integer` | Yes | No | — (foreign key to `users.id`: whose password may be reset) |
+| `tokenHash` | `text` | Yes | **Yes** (`password_resets_tokenHash_key`) | — (the SHA-256 hash of the reset token, never the token) |
+| `expiresAt` | `timestamptz(3)` | Yes | No | — (set by the app: 1 hour after the request) |
+| `usedAt` | `timestamptz(3)` | No | No | `NULL` (set when the token is used; a used token never works again) |
+| `createdAt` | `timestamptz(3)` | Yes | No | `now()` (set by the database) |
+
 ---
 
 ## 🧩 3. Fields in the design
@@ -117,7 +131,8 @@ Types are PostgreSQL types. "Required" means `NOT NULL`. Section 3 shows which f
 | `isAlumni` | **New.** `true` if the person is a graduate, `false` if not | `true` or `false`; `false` when not given | `true` | In the schema and the `init` migration; shown read-only on the `/users` pages (an "Alumni" badge, Week 9); set to `true` by register for `ALUMNI` (Week 10); not in `/api/users` or the `/users` forms (users created there get `false`) |
 | `graduationYear` | **New.** The year the person graduated, optional | Whole number if given. On register: required for `ALUMNI`, 4 digits, 1950 to the current year; not allowed for `STUDENT` (see Register rules) | `2023` | In the schema and the `init` migration; shown read-only on the `/users` pages (Week 9); set by register (Week 10); not in `/api/users` or the `/users` forms (users created there get no year) |
 | `role` | What the user may do on the site: `ADMIN`, `ALUMNI` or `STUDENT` (see the Roles section) | One of the three values; `STUDENT` when not given. Register accepts only `ALUMNI` or `STUDENT` | `ALUMNI` | **Exists (Week 10):** in the schema and the migration `20261125065612_add_user_roles_and_passwords`; set by register and returned by `POST /api/register`. Users created by `/api/users` or the `/users` form get `STUDENT`. Not shown on the pages or in `/api/users` yet, and not enforced (see Roles) |
-| `passwordHash` | A bcrypt hash of the user's password, used to check the password at login | Required. Made by the app from the password with `bcryptjs` (cost 10); the password itself is never stored. **Never returned** by the API, never shown on a page and never logged | `$2b$10$…` (a 60-character bcrypt hash) | **Exists (Week 10):** in the schema and the migration; written by `UserModel.register`, read only by `UserModel.authenticate` to compare it, never returned. Users created by `/api/users` or the `/users` form get the hash of a random password that nobody knows (they can't log in until a password reset exists) |
+| `passwordHash` | A bcrypt hash of the user's password, used to check the password at login | Required. Made by the app from the password with `bcryptjs` (cost 10); the password itself is never stored. **Never returned** by the API, never shown on a page and never logged | `$2b$10$…` (a 60-character bcrypt hash) | **Exists (Week 10):** in the schema and the migration; written by `UserModel.register`, read only by `UserModel.authenticate` to compare it, never returned. Users created by `/api/users` or the `/users` form get the hash of a random password that nobody knows (they can't log in until a password reset exists). **Optional since Week 11:** empty for an account made with Google; such an account can't log in with a password (the same generic error) until it sets one with Forgot password |
+| `googleId` (Week 11) | Google's stable id for the person (the `sub` claim), set when the account is linked to Google | Unique; never changes for a Google account; never shown or returned | `109876543210987654321` | **Exists (Week 11):** migration `20261202180701_add_google_login`; read and set only by `UserModel.findForGoogle` and `linkGoogle` (see Login with Google) |
 
 ### `announcements`
 
@@ -172,6 +187,19 @@ One row per logged-in browser or client. See the **Login and sessions** section.
 | `expiresAt` | When the session stops working | 7 days after login. An expired session is rejected and its row deleted | `2026-12-02T09:00:00.000Z` | In the database (`20261125071955_add_sessions`) and `models/Session.ts`; used by `lib/session.ts` |
 | `createdAt` | When the user logged in | Set by the database | `2026-11-25T09:00:00.000Z` | In the database (`20261125071955_add_sessions`) and `models/Session.ts`; used by `lib/session.ts` |
 
+### `password_resets` (Week 11)
+
+One row per reset request. See the **Password reset** section.
+
+| Field | Meaning | Rules | Example | Status in the code |
+| --- | --- | --- | --- | --- |
+| `id` | Number that identifies the request | Generated by the database | `1` | In the database (`20261202154135_add_password_resets`) and `models/PasswordReset.ts` |
+| `userId` | Whose password may be reset | Must be the id of an existing user | `3` | Same |
+| `tokenHash` | The SHA-256 hash (hex) of the token in the mail's link | The token is 32 random bytes, base64url; only its hash is stored. Never returned, shown or logged | `9f86d0…` (64 hex characters) | Same; unique index `password_resets_tokenHash_key` |
+| `expiresAt` | When the token stops working | 1 hour after the request | `2026-12-02T16:00:00.000Z` | Same |
+| `usedAt` | When the token was used | Empty until used; a used token never works again | `2026-12-02T15:20:00.000Z` | Same |
+| `createdAt` | When the reset was asked for | Set by the database | `2026-12-02T15:00:00.000Z` | Same |
+
 ---
 
 ## 🏷️ 4. Naming rules
@@ -187,7 +215,7 @@ These rules describe what `prisma/schema.prisma` and the `init` migration alread
 | **Unique index** | Prisma's default name `<table>_<column>_key` (`users_email_key`) | Keep Prisma's default names; for a pair of columns `<table>_<column1>_<column2>_key` (`applications_userId_jobPostingId_key`) |
 | **Booleans** | `isAlumni` | Start with `is` or `has` and read as a yes/no question: `isAlumni` |
 | **Enums** (Week 10) | `enum Role` (PostgreSQL type `"Role"`) with `ADMIN`, `ALUMNI`, `STUDENT`, used by `users.role` | Prisma `enum` with a singular PascalCase name, which is also the PostgreSQL type name (`Role`); values in `UPPER_CASE` English (`ADMIN`, `ALUMNI`, `STUDENT`); the column is named after what it holds, in camelCase (`role`) |
-| **Secrets** (Week 10) | `users.passwordHash`, `sessions.tokenHash` | Never store a secret itself, only its hash; the column name says so and ends in `Hash` (`passwordHash`) |
+| **Secrets** (Week 10) | `users.passwordHash`, `sessions.tokenHash`, `password_resets.tokenHash` (Week 11) | Never store a secret itself, only its hash; the column name says so and ends in `Hash` (`passwordHash`) |
 | **Dates and times** | `postedAt`, type `timestamptz(3)` | Type `timestamptz(3)`, and a name ending in `At` that says which moment it is (`postedAt`, later for example `updatedAt`) |
 | **Foreign keys** | `job_postings.userId`, `applications.userId`, `applications.jobPostingId`, with constraints `job_postings_userId_fkey`, `applications_userId_fkey` and `applications_jobPostingId_fkey` | `<entity>Id` in camelCase, for example `userId` and `jobPostingId`, with Prisma's default constraint name `<table>_<column>_fkey` (for example `job_postings_userId_fkey`). So the snake_case names `user_id`, `job_posting_id` and `created_at` are written `userId`, `jobPostingId` and `createdAt`. |
 | **Words that are also SQL type names** | None (`message` and `postedAt` were chosen instead of `text` and `date`) | Avoid PostgreSQL type names such as `text`, `date` or `time` as column names |
@@ -263,6 +291,8 @@ Migrations so far:
 | `20261021223924_add_job_postings_applications` | **Applied** | Creates `job_postings` and `applications` with their three foreign keys (`ON DELETE CASCADE`, and Prisma's default `ON UPDATE CASCADE`), the defaults (`status` `'applied'`, `createdAt` `now()`) and the unique pair (`userId`, `jobPostingId`). It was added as a new migration; `20261021215739_init` was not changed. |
 | `20261125065612_add_user_roles_and_passwords` (Week 10) | **Applied** | Creates the enum `"Role"` (`ADMIN`, `ALUMNI`, `STUDENT`), adds `users.role` (default `'STUDENT'`) and `users.passwordHash`, and makes `users.age` optional. Existing rows are filled in before `passwordHash` becomes `NOT NULL`: user 1 gets `ADMIN`, the others `ALUMNI` if `isAlumni`, else `STUDENT`, and all get the bcrypt hash of the **demo-only** password `homecoming-demo` (the same hash as the seed). The older migrations were not changed. |
 | `20261125071955_add_sessions` (Week 10) | **Applied** | Creates `sessions` (`id`, `tokenHash` with the unique index `sessions_tokenHash_key`, `userId`, `expiresAt`, `createdAt` with default `now()`) and the foreign key `sessions_userId_fkey` to `users.id` with `ON DELETE CASCADE`. Made by `npx prisma migrate dev --name add_sessions`; the older migrations were not changed. |
+| `20261202154135_add_password_resets` (Week 11) | **Applied** | Creates `password_resets` (`id`, `userId`, `tokenHash` with the unique index `password_resets_tokenHash_key`, `expiresAt`, `usedAt`, `createdAt` with default `now()`) and the foreign key `password_resets_userId_fkey` to `users.id` with `ON DELETE CASCADE`. Made by `npx prisma migrate dev --name add_password_resets`; the older migrations were not changed. |
+| `20261202180701_add_google_login` (Week 11) | **Applied** | Adds `users.googleId` (optional) with the unique index `users_googleId_key`, and makes `users.passwordHash` optional (an account made with Google has no password). Existing rows keep their hashes. Written from `npx prisma migrate diff` (the terminal was non-interactive for `migrate dev`) and applied with `npx prisma migrate deploy`; the older migrations were not changed. |
 
 This `init` migration was rebuilt on 2026-10-22 with `npx prisma migrate reset` and `npx prisma migrate dev --name init`, while both tables were empty. It replaced an earlier, never-committed `init` migration (`20261014080338_init`) that still had `content`, `author` and `createdAt`, and no `isAlumni` or `graduationYear`.
 
@@ -286,7 +316,7 @@ The seed fills the tables with **fake data only, never real people**. Every emai
 | Files | `prisma/seed.mts` (the script) and one factory per table in `prisma/factories/`: `userFactory.mts`, `announcementFactory.mts`, `jobPostingFactory.mts`, `applicationFactory.mts` |
 | How it runs | `npx prisma db seed`, which runs `migrations.seed` from `prisma.config.ts`: `node prisma/seed.mts`. Node 24 runs the `.mts` file directly, so no TypeScript runner is installed. |
 | Database access | Prisma Client (`generated/prisma/client.mts`) with the PostgreSQL adapter `@prisma/adapter-pg`, using `DATABASE_URL` from `.env`. Run `npx prisma generate` first on a fresh clone. |
-| What it does | In one transaction: `TRUNCATE TABLE "sessions", "applications", "job_postings", "users", "announcements" RESTART IDENTITY` (sessions and applications first, then job postings, then the other tables; PostgreSQL only empties a referenced table in the same statement as the tables that point to it), then inserts **20 users** (`ALUMNI` or `STUDENT` by `isAlumni`, never `ADMIN`; all have the **demo-only** password `homecoming-demo`), **5 announcements**, **25 job postings** (2 or 3 for each of the first 10 users; the other 10 get none) and **30 applications**. Running it twice gives exactly the same rows, with ids starting at 1. |
+| What it does | In one transaction: `TRUNCATE TABLE "password_resets", "sessions", "applications", "job_postings", "users", "announcements" RESTART IDENTITY` (reset tokens, sessions and applications first, then job postings, then the other tables; PostgreSQL only empties a referenced table in the same statement as the tables that point to it), then inserts **20 users** (`ALUMNI` or `STUDENT` by `isAlumni`, never `ADMIN`; all have the **demo-only** password `homecoming-demo`), **5 announcements**, **25 job postings** (2 or 3 for each of the first 10 users; the other 10 get none) and **30 applications**. Running it twice gives exactly the same rows, with ids starting at 1. |
 | Same data every run | Faker (`@faker-js/faker`, a dev dependency) with a fixed seed (`2026`) and a fixed reference date (`2026-10-01T09:00:00Z`) |
 | Safety | Refuses to run when `NODE_ENV` is `production`, because it deletes all users, announcements, job postings and applications |
 | When | After the migrations, for example after `npx prisma migrate deploy` on a fresh database |
@@ -347,6 +377,8 @@ Every page, form and API endpoint has exactly one rule. The rules follow the Rol
 | --- | --- | --- |
 | `/` (home), `/about` | public | |
 | `/login`, `/register` and their forms; the header's Log out button | public | |
+| `/forgot-password` and `/reset-password` and their forms (Week 11; see Password reset) | public | |
+| `/login/google`, `/login/google/callback` and `/login/google/complete` with its form and Cancel button (Week 11; see Login with Google) | public | |
 | The 404 and 500 pages | public | |
 | `/users` (the directory) | logged in | |
 | The "Add a user" form on `/users` | admin only | |
@@ -363,6 +395,7 @@ Every page, form and API endpoint has exactly one rule. The rules follow the Rol
 | `/admin/announcements` and its forms: post, delete (editing uses `/announcements/:id/edit`) | admin only | |
 | `/admin/jobs`, `/admin/jobs/:id/edit` and their forms: create a posting for a chosen owner, edit, delete | admin only | |
 | `/admin/applications` and its forms: change the status (`applied`, `reviewed`, `hired` or `rejected`; anything else is refused), delete | admin only | |
+| `/admin/mail` and its form: send a test mail (Week 11, see Mail) | admin only | |
 
 **API:**
 
@@ -370,6 +403,7 @@ Every page, form and API endpoint has exactly one rule. The rules follow the Rol
 | --- | --- | --- |
 | `POST /api/login`, `POST /api/register` | public | |
 | `POST /api/logout` | public (without a session it changes nothing: `204`) | |
+| `POST /api/forgot-password`, `POST /api/reset-password` (Week 11; see Password reset) | public | |
 | `GET /api/me` | logged in | |
 | `GET /api/users`, `GET /api/users/:id` | logged in | |
 | `POST /api/users` | admin only | |
@@ -383,6 +417,7 @@ Every page, form and API endpoint has exactly one rule. The rules follow the Rol
 | `DELETE /api/applications/:id` (the admin panel) | admin only | |
 | `PATCH /api/applications/:id` (change the status) | owner or admin; only `status` changes. **Never the applicant** (unless they own the posting) | the user who owns the application's posting |
 | `GET /api/jobs/:id/applications` (the applicants) | owner or admin | the user who owns the posting (`job_postings.userId`) |
+| `POST /api/mail/test` (Week 11, send a test mail; see Mail) | admin only | |
 | `GET /api/announcements`, `GET /api/announcements/:id` | public | |
 | `POST /api/announcements`, `PUT`, `PATCH`, `DELETE /api/announcements/:id` | admin only | |
 | `GET /api/swagger`, `GET /api/swagger/openapi.json` | public | |
@@ -466,7 +501,121 @@ Login checks a user's email and password and starts a session; the session is a 
 | `GET /api/me` | `200` with the same user | `401` `{ "error": "Not logged in." }`; a cookie that no longer works is cleared |
 | `/login` page | `303` to the home page; the header shows the user's name and "Log out" | The same form with the email kept, never the password, and the error in `--color-danger` |
 
-Not built: no rate limiting of login attempts, no email verification, no password reset.
+Not built: no rate limiting of login attempts, no email verification. Password reset exists since Week 11 (see Password reset).
+
+---
+
+## 📬 Mail (Week 11)
+
+Mail is the first outside service. It stores nothing in the database: **no new table and no migration**.
+
+**Layers:** Controller → Service → Provider.
+
+| Layer | File | Job |
+| --- | --- | --- |
+| Controller | `controllers/AdminMailController.ts` (the `/admin/mail` form), `controllers/ApiMailController.ts` (`POST /api/mail/test`) | Reads the input, calls `MailService`, turns the result into a form message or JSON. Never imports a provider. |
+| Service | `services/MailService.ts`, `services/mailTemplates.ts` | The app logic: checks the input and the settings, builds the mail (plain text and HTML), picks the sender, calls the provider, logs failures. |
+| Provider | `providers/MailProvider.ts` (the interface), `providers/MailtrapProvider.ts` | The only code that talks to Mailtrap: `POST https://sandbox.api.mailtrap.io/api/send/<MAILTRAP_INBOX_ID>` with `Authorization: Bearer <MAILTRAP_API_TOKEN>` and a JSON body (`from`, `to`, `subject`, `text`, `html`). Another provider only needs a new file with the same `send()` |
+
+**Settings** (in `.env`, never committed; `.env.example` has the names with placeholders). They are read when a mail is sent, not at start-up, so the app starts and runs without them.
+
+| Variable | Read by | What it is |
+| --- | --- | --- |
+| `MAILTRAP_API_TOKEN` | `MailtrapProvider` | The Mailtrap API token. Secret: never shown, returned or logged |
+| `MAILTRAP_INBOX_ID` | `MailtrapProvider` | The id of the Mailtrap sandbox (the number in `https://mailtrap.io/sandboxes/<id>`), digits only |
+| `MAIL_FROM` | `MailService` | The sender's email address, for example `homecoming@example.com` |
+| `APP_URL` | `MailService` | The site's address for the link in every mail, for example `http://localhost:3000`; must start with `http://` or `https://` |
+
+**Test mail rules** (`MailService.sendTestMail`, for both the page and the API):
+
+| Field | Rule | Message |
+| --- | --- | --- |
+| `to` | Required; trimmed; valid email format. The page fills in the admin's own email | `"to" is required.`, `"to" must be a valid email address.` |
+| `subject` | Required; not empty after trimming; at most 150 characters | `"subject" is required.`, `"subject" must be at most 150 characters.` |
+| `message` | Required; not empty after trimming; at most 5000 characters | `"message" is required.`, `"message" must be at most 5000 characters.` |
+
+**Answers:**
+
+| Case | Page (`/admin/mail`) | API (`POST /api/mail/test`) |
+| --- | --- | --- |
+| Sent | "Test mail sent to <to>. Open your Mailtrap sandbox to read it." | `200` `{ "sent": true, "to": "...", "messageIds": ["..."] }` |
+| A field breaks a rule | The message under its field | `400` `{ "error": "...", "field": "..." }` |
+| A setting is missing or invalid | A notice at the top of the page naming the missing settings, and "Mail isn't set up yet. Ask the developer to fill in the mail settings in .env." under the form | `503` `{ "error": "Mail isn't set up yet.", "missing": ["MAILTRAP_API_TOKEN", ...] }` (names only, never values) |
+| Mailtrap refuses or can't be reached (10 s timeout) | "The mail could not be sent. Try again later." under the form | `502` `{ "error": "The mail could not be sent. Try again later." }` |
+
+**Logging:** a failure is written to the terminal and to `logs/error.log` with the details (Mailtrap's status code and its error text, or the network error), never the token: the provider never puts the token in an error, and `lib/redact.ts` also replaces the token's value with `[redacted]` in every log. A missing setting is logged as one line with the missing names. The API request itself is logged by `withLogger` as usual.
+
+**Mail look:** every mail has a plain-text part and a small HTML part. Email clients ignore stylesheets, so the HTML uses inline styles with the BRAND.md colours: paper background `#F6F4EE`, ink text `#162033`, an accent bar `#D9A441`, the link in action `#2F5D50`, radius 8px, no shadows; the wordmark "Homecoming" in a serif font (Source Serif 4, falling back to Georgia). Every value typed by the admin is HTML-escaped.
+
+**Mailtrap's sandbox only catches test mail:** every mail lands in the Mailtrap sandbox, never in a real inbox.
+
+**Welcome mail (Week 11):** after a successful registration (page and API), `MailService.sendWelcomeMail` sends a short welcome mail to the new user. It is sent after the answer (Next.js `after()`), so it never slows down or breaks registration: if sending fails (or mail isn't set up), the account is still created and the failure is only logged.
+
+---
+
+## 🔁 Password reset (Week 11)
+
+The table is `password_resets` (section 2). The logic is in `services/PasswordResetService.ts` (models `PasswordResetModel` and `UserModel`, and `MailService` for the mail).
+
+**Rules:**
+
+| Item | Rule |
+| --- | --- |
+| Token | 32 random bytes from `node:crypto`, written as base64url (43 characters). Sent only in the mail's link: `<APP_URL>/reset-password?token=<token>` |
+| What is stored | Only the token's SHA-256 hash (`password_resets.tokenHash`), never the token |
+| Lifetime | **1 hour** from the request (`expiresAt`) |
+| Single use | Using a token sets `usedAt`, in one transaction that only succeeds while `usedAt` is empty and `expiresAt` is in the future; a second use is refused. The user's other unused tokens are marked used too |
+| New password | At least 8 characters, and `confirmPassword` the same (as on register); only its bcrypt hash is stored |
+| On success | The new hash is stored, the token is marked used, and **all** of the user's sessions are deleted (every device is logged out); the page then shows a link to `/login` |
+| Deleting a user | Deletes their reset tokens (`ON DELETE CASCADE`) |
+
+**Forgot password (`/forgot-password`, `POST /api/forgot-password`):** one field, `email` (required, valid format). The answer is **always the same**, whether or not the email has an account: "If this email has an account, we sent a link." (API: `200` `{ "message": "If this email has an account, we sent a link." }`). Only when the account exists is a token made and the mail sent, after the answer (Next.js `after()`), so the answer's timing doesn't tell either. A failed or unconfigured mail is only logged.
+
+**Reset password (`/reset-password?token=...`, `POST /api/reset-password`):** `token`, `password`, `confirmPassword`.
+
+| Case | Page | API |
+| --- | --- | --- |
+| Success | "Your password was changed. Every device was logged out." with a link to `/login` | `200` `{ "message": "Your password was changed. Log in with your new password." }` |
+| Unknown or malformed token | "This reset link isn't valid. Ask for a new one." with a link to `/forgot-password` | `400` `{ "error": "This reset link isn't valid.", "field": "token" }` |
+| Expired token | "This reset link has expired. Links work for 1 hour. Ask for a new one." | `400` `{ "error": "This reset link has expired.", "field": "token" }` |
+| Used token | "This reset link was already used. Ask for a new one." | `400` `{ "error": "This reset link was already used.", "field": "token" }` |
+| Password rules | The message under its field | `400` `{ "error": "\"password\" must be at least 8 characters.", "field": "password" }` or `"\"confirmPassword\" must match \"password\"."` |
+
+**Never logged or returned:** the token, its hash and the passwords. The reset page's URL holds the token, so `next.config.ts` leaves `/reset-password` out of Next's development request log, and `lib/redact.ts` replaces any `token=...` in a log with `token=[redacted]`. `withLogger` logs only the path of an API request, never its body.
+
+**Not built:** no rate limiting: forgot-password can be asked for any number of times (each request makes a new token and a new mail).
+
+---
+
+## 🟢 Login with Google (Week 11)
+
+**Status: implemented** (migration `20261202180701_add_google_login`). OAuth 2.0 authorization-code flow, in three layers: the routes call `controllers/GoogleAuthController.ts`, which calls `services/GoogleAuthService.ts`, which calls `providers/GoogleAuthProvider.ts` (the only code that talks to Google, plain HTTPS with `fetch`; no new library). Settings: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `APP_URL` (the redirect address is `<APP_URL>/login/google/callback`).
+
+**Flow:**
+
+1. "Log in with Google" on `/login` or `/register` (an outlined button under an "or" line; "Login with Google isn't set up yet." instead when the settings are missing) opens `GET /login/google?next=...`: makes a random state (32 bytes), stores it and a safe `next` in `httpOnly` cookies (10 minutes, path `/login/google`) and redirects to Google's sign-in page (scopes `openid email profile`).
+2. Google sends the browser back to `GET /login/google/callback?code=...&state=...`.
+3. The callback checks that `state` equals the cookie (then deletes the cookie), exchanges `code` at Google's token endpoint for an ID token, and reads `sub`, `email`, `email_verified` and `name` from it.
+4. A user with this `googleId`: logged in (the existing session helper, `lib/session.ts createSession`). Else a user with this email: the account is **linked** (`googleId` is set) and logged in. Else: a new person, sent to `/login/google/complete` to finish their profile (the Google name, email, `sub` and `next` wait in a signed (HMAC-SHA256), `httpOnly` cookie for 15 minutes, never in the URL); nothing is stored until they finish.
+5. `/login/google/complete`: full name (Google's name to start), role (Alumni or Student), graduation year (Alumni only), school (optional); the email is shown read-only and always taken from the cookie. The register rules apply without email and passwords (`UserModel.registerWithGoogle`); errors are shown under their fields. Create account: a user with `googleId` set and no `passwordHash`, a session, the welcome mail, the cookie deleted. Cancel, or a missing, changed or expired cookie: back to `/login` with a message.
+6. After login (steps 4 and 5): the `next` page if there was one (checked with `safeNext`), else home.
+
+**Rules:**
+
+| Item | Rule |
+| --- | --- |
+| Forged logins | The `state` must match the cookie set by `/login/google`; a wrong or missing state is refused and nobody is logged in |
+| Email | Only an email Google marks as verified (`email_verified: true`) is accepted; otherwise refused |
+| Same email | An existing account with the same email is linked to Google (its password, if any, keeps working) |
+| Another Google account | An account already linked to a different Google id is refused (not re-linked) |
+| New email | Goes to the "complete your profile" step (`/login/google/complete`); the account is made only there, with no password |
+| Role | A new account gets `STUDENT` or `ALUMNI` like register (`ADMIN` is not offered and is refused); an admin can change roles afterwards on `/admin/users` |
+| Rate limiting | None (as for password login); the Google app is in testing mode for the course, so only its listed test users can log in |
+| ID token | Taken straight from Google's token endpoint over HTTPS; its `iss`, `aud` (our client id) and `exp` are checked |
+| Missing settings | `/login/google` doesn't crash: it sends the browser to `/login` with "Login with Google isn't set up yet." and the missing names are logged (names only) |
+| Never logged or shown | The code, the tokens, the client secret and the state. `next.config.ts` leaves `/login/google` out of the development request log, `withLogger` logs only the path, and `lib/redact.ts` replaces `code=`, `state=` and token values, and the client secret |
+
+**Errors (all go back to `/login` with a message; nobody is logged in):** missing settings; a wrong or missing state ("Google sign-in couldn't be checked. Try again."); Google cancelled or refused; an unverified email; an account linked to another Google id; Google can't be reached (details only in the server log).
 
 ---
 
@@ -478,7 +627,7 @@ Not built: no rate limiting of login attempts, no email verification, no passwor
 | Enum (Week 10) | `string` union `"ADMIN" \| "ALUMNI" \| "STUDENT"` | Enum type `Role` | `role` |
 | Whole number | `number` (only whole numbers are stored) | `integer` | `id`, `age`, `userId`, `jobPostingId`, `graduationYear` (shown on the `/users` pages, set by register) |
 | Yes/no | `boolean` | `boolean` | `isAlumni` (shown as an "Alumni" badge on the `/users` pages; set by register from the role; not in `/api/users` or the `/users` forms) |
-| Date and time | ISO 8601 `string` in UTC, made from the database value with `toISOString()`, for example `"2026-10-07T08:15:00.000Z"` | `timestamptz(3)` (to the millisecond) | `postedAt` (`createdAt` in the app's API), `createdAt` (job postings and applications), `sessions.expiresAt` and `sessions.createdAt` (never sent to the client) |
+| Date and time | ISO 8601 `string` in UTC, made from the database value with `toISOString()`, for example `"2026-10-07T08:15:00.000Z"` | `timestamptz(3)` (to the millisecond) | `postedAt` (`createdAt` in the app's API), `createdAt` (job postings and applications), `sessions.expiresAt` and `sessions.createdAt` (never sent to the client), `password_resets.expiresAt`, `usedAt` and `createdAt` (Week 11, never sent) |
 | Optional | Key left out of the JSON, never `null` | Nullable column (`NULL`) | `age` (since Week 10), `school`, `city`, `description`, `graduationYear` |
 
 ---
@@ -569,6 +718,7 @@ Successful requests return `200`, `201` (created) or `204` (deleted). The web pa
 | --- | --- | --- |
 | `users` → `job_postings` | One-to-many | One user has many job postings; each posting belongs to exactly one user (`job_postings.userId`, required). |
 | `users` → `sessions` (Week 10) | One-to-many | A user can be logged in on several browsers at once; each session belongs to exactly one user (`sessions.userId`, required). |
+| `users` → `password_resets` (Week 11) | One-to-many | A user can ask for several reset links; each belongs to exactly one user (`password_resets.userId`, required). |
 | `users` ↔ `job_postings`, through `applications` | Many-to-many | A user can apply to many postings, and a posting can get applications from many users. Each `applications` row links one user (`userId`) to one posting (`jobPostingId`), and the unique pair (`userId`, `jobPostingId`) allows only one application per user and posting. |
 
 ### Delete rules
@@ -579,6 +729,7 @@ Successful requests return `200`, `201` (created) or `204` (deleted). The web pa
 | `applications.userId` → `users.id` | `CASCADE` | Deleting a user also deletes their applications. | An application has no meaning without the user who made it. |
 | `applications.jobPostingId` → `job_postings.id` | `CASCADE` | Deleting a posting also deletes the applications to it. | An application has no meaning without the posting it is for. |
 | `sessions.userId` → `users.id` (Week 10) | `CASCADE` | Deleting a user also deletes their sessions. | A deleted user must not stay logged in. |
+| `password_resets.userId` → `users.id` (Week 11) | `CASCADE` | Deleting a user also deletes their reset tokens. | A token for a deleted user has no meaning. |
 
 Deleting a user therefore removes their postings, the applications to those postings, and their own applications to other postings.
 
@@ -589,6 +740,7 @@ erDiagram
     USERS ||--o{ JOB_POSTINGS : "posts"
     USERS ||--o{ APPLICATIONS : "applies with"
     USERS ||--o{ SESSIONS : "logs in with"
+    USERS ||--o{ PASSWORD_RESETS : "resets with"
     JOB_POSTINGS ||--o{ APPLICATIONS : "receives"
     USERS {
         int id PK "SERIAL"
@@ -599,7 +751,8 @@ erDiagram
         boolean isAlumni "required, default false (set by register)"
         int graduationYear "optional (set by register for ALUMNI)"
         Role role "required, ADMIN ALUMNI STUDENT, default STUDENT"
-        text passwordHash "required, bcrypt hash, never in output"
+        text passwordHash "optional (Week 11), bcrypt hash, never in output"
+        text googleId UK "optional (Week 11), Google sub"
     }
     ANNOUNCEMENTS {
         int id PK "SERIAL"
@@ -630,6 +783,14 @@ erDiagram
         timestamptz expiresAt "required, 7 days after login"
         timestamptz createdAt "required, default now()"
     }
+    PASSWORD_RESETS {
+        int id PK "SERIAL"
+        int userId FK "required, users.id, ON DELETE CASCADE"
+        text tokenHash UK "required, SHA-256 of the token, never in output"
+        timestamptz expiresAt "required, 1 hour after the request"
+        timestamptz usedAt "optional, set when used (single use)"
+        timestamptz createdAt "required, default now()"
+    }
 ```
 
 ---
@@ -638,8 +799,8 @@ erDiagram
 
 **Only the models touch the data.**
 
-- Only the model files (`models/User.ts`, `models/Announcement.ts`, `models/JobPosting.ts`, `models/Application.ts`, and `models/Session.ts` since Week 10) use the Prisma Client. Records can only be read or changed through the model functions: `getAll`, `getById`, `create`, `update`, `replace` and `remove`, plus the read-only `count` (users, announcements, job postings) and `getLatest` (announcements, job postings) used by the homepage through `controllers/HomeController.ts`, and the read-only `getAllWithStatus` and `getProfile` (users with `isAlumni` and `graduationYear`) used by the `/users` pages through `controllers/UserDirectoryController.ts` (Week 9).
-- **`passwordHash` never leaves the model (Week 10).** It is written by `UserModel.create` and `UserModel.register`, and read only inside `UserModel.authenticate` to compare it with bcrypt; every other query selects named columns without it, and no model function returns it, so no controller, API answer or page can show it. The same goes for `sessions.tokenHash`: only `models/Session.ts` uses it, to look a session up. Prisma's error messages print a failed query's arguments, so the model scrubs bcrypt hashes from any error before rethrowing it, and `withLogger` redacts them again before the terminal and `logs/error.log` (`lib/redact.ts`).
+- Only the model files (`models/User.ts`, `models/Announcement.ts`, `models/JobPosting.ts`, `models/Application.ts`, `models/Session.ts` since Week 10, and `models/PasswordReset.ts` since Week 11) use the Prisma Client. Records can only be read or changed through the model functions: `getAll`, `getById`, `create`, `update`, `replace` and `remove`, plus the read-only `count` (users, announcements, job postings) and `getLatest` (announcements, job postings) used by the homepage through `controllers/HomeController.ts`, and the read-only `getAllWithStatus` and `getProfile` (users with `isAlumni` and `graduationYear`) used by the `/users` pages through `controllers/UserDirectoryController.ts` (Week 9).
+- **`passwordHash` never leaves the model (Week 10).** It is written by `UserModel.create` and `UserModel.register`, and read only inside `UserModel.authenticate` to compare it with bcrypt; every other query selects named columns without it, and no model function returns it, so no controller, API answer or page can show it. The same goes for `sessions.tokenHash`: only `models/Session.ts` uses it, to look a session up; and for `password_resets.tokenHash` (Week 11), used only by `models/PasswordReset.ts`. Prisma's error messages print a failed query's arguments, so the model scrubs bcrypt hashes from any error before rethrowing it, and `withLogger` redacts them again before the terminal and `logs/error.log` (`lib/redact.ts`).
 - **Controllers** call the model functions, and **pages and server actions** call the controllers.
 - **View components** only receive records as props. They import the `User`, `Announcement` and `JobPosting` *types*, never the models.
 
@@ -676,6 +837,9 @@ Nothing in this table is hidden or presented as done. "Current code" means the m
 | `users.passwordHash` (Week 10) | `text`, required, a bcrypt hash; never in any API or page output | **Matches:** in the database; hashed with `bcryptjs` (cost 10) by `UserModel.register`; read only by `UserModel.authenticate` to compare it, and never returned or logged. Existing and seeded rows have the hash of the **demo-only** password `homecoming-demo`; users created by `/api/users` or the `/users` form get the hash of a random, unknown password |
 | Role permissions (Week 10) | `ADMIN` manages users, announcements and job postings; `ALUMNI` edits their own profile; everyone views the directory and applies (see the Roles section) | **Matches** (Week 10): the Access rules, from one map (`lib/access.ts`) and one guard (`lib/guard.ts`) used by every page, form and API endpoint, plus `proxy.ts` for the first check of pages. Applying always uses the session user |
 | Admin panel and safety rules (Week 10) | `/admin` and `/admin/users`, admin only; an admin can't delete themselves; the last admin can't be demoted or deleted | **Matches:** `app/admin/`, `controllers/AdminController.ts`, `PATCH /api/users/:id/role`; the safety rules are in `UserModel.remove` and `UserModel.changeRole` (one transaction that locks the admin rows), so they also hold for `DELETE /api/users/:id` and the Delete button on `/users`. `/admin/announcements`, `/admin/jobs` and `/admin/applications` are built too (part 2). The "last admin can't be deleted" rule can only be reached by a script: through the site, the only admin who could delete the last admin is that admin, and the self-delete rule stops it first |
+| Mail (Week 11) | Controller → `MailService` → `MailtrapProvider` (sandbox API); `/admin/mail` and `POST /api/mail/test`, admin only; settings in `.env`; no table (see Mail) | **Matches:** the test mail, the welcome mail after register and the reset-password mail are sent through `MailService` |
+| Login with Google (Week 11) | `users.googleId` (unique, optional), `users.passwordHash` optional; state cookie, verified emails only, link by email, new users to a profile step (see Login with Google) | **Matches:** migration `20261202180701_add_google_login`, `providers/GoogleAuthProvider.ts`, `services/GoogleAuthService.ts`, `controllers/GoogleAuthController.ts`, `GET /login/google`, `GET /login/google/callback`, `/login/google/complete`, `components/GoogleLoginButton.tsx`. Not built: rate limiting |
+| `password_resets` table and password reset (Week 11) | `id`, `userId` (FK, `ON DELETE CASCADE`), `tokenHash`, `expiresAt`, `usedAt`, `createdAt`; 32-byte token, only its SHA-256 hash stored, 1 hour, single use; the same answer for every email; all sessions deleted on success | **Matches:** migration `20261202154135_add_password_resets`, `models/PasswordReset.ts`, `services/PasswordResetService.ts`, `/forgot-password`, `/reset-password`, `POST /api/forgot-password`, `POST /api/reset-password`. Not built: rate limiting |
 | Register page and rules (Week 10) | Full name, email, password (8+), confirm password, role (`ALUMNI` or `STUDENT`), graduation year (`ALUMNI` only), optional school (see Register rules) | **Matches:** the `/register` page and `POST /api/register` both use `UserModel.register` (Week 10). The `/users` form and `/api/users` still create users with `fullName`, `email`, `age` and `school`, without a password of their own |
 
 ---

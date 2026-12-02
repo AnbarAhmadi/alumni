@@ -8,12 +8,13 @@ export const metadata: Metadata = {
   title: "Admin | Homecoming",
 };
 
-// The sections of the admin panel (Week 10, parts 1 and 2).
+// The sections of the admin panel (Week 10, parts 1 and 2; Mail in Week 11).
 const SECTIONS = [
   { href: "/admin/users", title: "Users", text: "Change roles, edit and delete users." },
   { href: "/admin/announcements", title: "Announcements", text: "Post, edit and delete announcements." },
   { href: "/admin/jobs", title: "Job postings", text: "Create postings for any user, edit and delete them." },
   { href: "/admin/applications", title: "Applications", text: "Review, hire or reject applicants, and delete applications." },
+  { href: "/admin/mail", title: "Mail", text: "Send a test mail to check the mail settings." },
 ];
 
 // GET /admin (Week 10): the admin dashboard. Admin only (lib/access.ts).

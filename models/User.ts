@@ -246,7 +246,9 @@ type Registration = {
 
 // The register rules of ddd.md. Collects every broken rule, in the order of the form,
 // instead of stopping at the first. Whether the email is taken is decided by the database.
-function validateRegistration(input: UserInput): Registration {
+// mode "google" (Week 11, Login with Google): the same rules without email and passwords,
+// which come from Google (the email) or don't exist (no password); password is then "".
+function validateRegistration(input: UserInput, mode: "password" | "google" = "password"): Registration {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     throw new ValidationError("Request body must be an object.");
   }
@@ -258,17 +260,19 @@ function validateRegistration(input: UserInput): Registration {
   else if (text("fullName") === "") fail("fullName", '"fullName" must be a non-empty string.');
 
   const email = text("email").toLowerCase();
-  if (input.email === undefined) fail("email", '"email" is required.');
-  else if (!EMAIL_PATTERN.test(email)) fail("email", '"email" must be a valid email address.');
-
   // Passwords are not trimmed. The length is counted in Unicode characters.
   const { password, confirmPassword } = input;
-  if (password === undefined) fail("password", '"password" is required.');
-  else if (typeof password !== "string" || [...password].length < MIN_PASSWORD_LENGTH) {
-    fail("password", `"password" must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+  if (mode === "password") {
+    if (input.email === undefined) fail("email", '"email" is required.');
+    else if (!EMAIL_PATTERN.test(email)) fail("email", '"email" must be a valid email address.');
+
+    if (password === undefined) fail("password", '"password" is required.');
+    else if (typeof password !== "string" || [...password].length < MIN_PASSWORD_LENGTH) {
+      fail("password", `"password" must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+    }
+    if (confirmPassword === undefined) fail("confirmPassword", '"confirmPassword" is required.');
+    else if (confirmPassword !== password) fail("confirmPassword", '"confirmPassword" must match "password".');
   }
-  if (confirmPassword === undefined) fail("confirmPassword", '"confirmPassword" is required.');
-  else if (confirmPassword !== password) fail("confirmPassword", '"confirmPassword" must match "password".');
 
   const role = REGISTER_ROLES.find((r) => r === input.role);
   if (input.role === undefined) fail("role", '"role" is required.');
@@ -291,7 +295,7 @@ function validateRegistration(input: UserInput): Registration {
   return {
     fullName: text("fullName"),
     email,
-    password: password as string,
+    password: mode === "password" ? (password as string) : "",
     role,
     ...(role === "ALUMNI" && { graduationYear: year as number }),
     ...(input.school !== undefined && { school: text("school") }),
@@ -347,9 +351,58 @@ function validateLogin(input: UserInput): { email: string; password: string } {
   return { email: email.trim().toLowerCase(), password };
 }
 
+// The new-password rules of a reset (Week 11, ddd.md Password reset): password at least 8
+// characters, confirmPassword the same. Returns the bcrypt hash; the password is never stored.
+// Collects every broken rule (RegistrationError), like register.
+export async function hashNewPassword(input: UserInput): Promise<string> {
+  const errors: FieldError[] = [];
+  const { password, confirmPassword } = input ?? {};
+  if (typeof password !== "string" || [...password].length < MIN_PASSWORD_LENGTH) {
+    errors.push({ field: "password", message: `"password" must be at least ${MIN_PASSWORD_LENGTH} characters.` });
+  }
+  if (confirmPassword !== password) errors.push({ field: "confirmPassword", message: '"confirmPassword" must match "password".' });
+  if (errors.length > 0) throw new RegistrationError(errors);
+  return hashPassword(password as string);
+}
+
 // ---------- CRUD ----------
 
 export const UserModel = {
+  // Forgot password (Week 11): the account with this email (trimmed, lowercased), for the
+  // reset mail. Never the hash. Null if there is none.
+  async findContactByEmail(email: string): Promise<{ id: number; fullName: string; email: string } | null> {
+    return prisma.user.findUnique({
+      where: { email: email.trim().toLowerCase() },
+      select: { id: true, fullName: true, email: true },
+    });
+  },
+
+  // Login with Google (Week 11): the user already linked to this Google id, and the user with
+  // this email (with their googleId, to see if it is linked to another Google account).
+  // Only ids and googleId; never passwordHash.
+  async findForGoogle(googleId: string, email: string): Promise<{
+    byGoogleId: number | null;
+    byEmail: { id: number; googleId: string | null } | null;
+  }> {
+    const [linked, sameEmail] = await Promise.all([
+      prisma.user.findUnique({ where: { googleId }, select: { id: true } }),
+      prisma.user.findUnique({ where: { email: email.trim().toLowerCase() }, select: { id: true, googleId: true } }),
+    ]);
+    return { byGoogleId: linked?.id ?? null, byEmail: sameEmail };
+  },
+
+  // Links an account to a Google id, only while it has none. False if it was linked
+  // meanwhile, or if this Google id is already on another account (unique index).
+  async linkGoogle(id: number, googleId: string): Promise<boolean> {
+    try {
+      const { count } = await prisma.user.updateMany({ where: { id, googleId: null }, data: { googleId } });
+      return count === 1;
+    } catch (err) {
+      if ((err as UniqueError | null)?.code === "P2002") return false;
+      throw err;
+    }
+  },
+
   async getAll(): Promise<User[]> {
     const rows = await prisma.user.findMany({ select: SELECT, orderBy: { id: "asc" } });
     return rows.map(toUser);
@@ -415,6 +468,27 @@ export const UserModel = {
     return toAccount(row);
   },
 
+  // Login with Google (Week 11, ddd.md Login with Google): the "complete your profile" step.
+  // The register rules without email and password: the email and the Google id come from
+  // Google (never from the form), and there is no password (passwordHash stays NULL).
+  // Throws RegistrationError (every invalid field) or ConflictError (the email or the
+  // Google id is already used, e.g. by a registration in the meantime).
+  async registerWithGoogle(input: UserInput, google: { googleId: string; email: string }): Promise<UserAccount> {
+    const { fullName, role, graduationYear, school } = validateRegistration(input, "google");
+    try {
+      const row = await write(() =>
+        prisma.user.create({
+          data: { fullName, role, graduationYear, school, isAlumni: role === "ALUMNI", email: google.email.toLowerCase(), googleId: google.googleId },
+          select: ACCOUNT_SELECT,
+        }),
+      );
+      return toAccount(row);
+    } catch (err) {
+      if ((err as UniqueError | null)?.code === "P2002") throw new ConflictError("This Google account is already linked to an account.", "googleId");
+      throw err;
+    }
+  },
+
   // Login (Week 10): checks an email and password (ddd.md, Login and sessions).
   // Throws ValidationError if one is missing; returns null for an unknown email OR a wrong
   // password, so the caller gives one generic error. The only function that reads
@@ -428,6 +502,11 @@ export const UserModel = {
       return null;
     }
     const { passwordHash, ...account } = row;
+    if (!passwordHash) {
+      // An account made with Google (Week 11) has no password: the same generic answer, the same work.
+      await bcrypt.compare(password, await dummyHash());
+      return null;
+    }
     return (await bcrypt.compare(password, passwordHash)) ? toAccount(account) : null;
   },
 
@@ -564,7 +643,7 @@ export const UserModel = {
     const { currentPassword, newPassword, confirmPassword } = input;
 
     if (typeof currentPassword !== "string" || currentPassword === "") fail("currentPassword", '"currentPassword" is required.');
-    else if (!(await bcrypt.compare(currentPassword, row.passwordHash))) fail("currentPassword", '"currentPassword" is wrong.');
+    else if (!row.passwordHash || !(await bcrypt.compare(currentPassword, row.passwordHash))) fail("currentPassword", '"currentPassword" is wrong.');
     if (typeof newPassword !== "string" || [...newPassword].length < MIN_PASSWORD_LENGTH) {
       fail("newPassword", `"newPassword" must be at least ${MIN_PASSWORD_LENGTH} characters.`);
     }

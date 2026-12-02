@@ -268,6 +268,12 @@ export const openApiSpec = {
       name: "Admin (views)",
       description: "The admin panel (Week 10): HTML pages for admins only. Documented here; use the Users JSON API for programmatic access.",
     },
+    {
+      name: "Mail",
+      description:
+        "Outside service (Week 11): Controller -> MailService -> MailtrapProvider. Mail goes to Mailtrap's Email Sandbox, " +
+        "which catches it: nothing reaches a real inbox. Needs MAILTRAP_API_TOKEN, MAILTRAP_INBOX_ID, MAIL_FROM and APP_URL in .env.",
+    },
     { name: "Health", description: "Check that the API is running." },
     { name: "Examples", description: "Simple plain-text example routes." },
   ],
@@ -727,6 +733,89 @@ export const openApiSpec = {
         },
       },
     },
+    "/api/mail/test": {
+      post: {
+        tags: ["Mail"],
+        summary: "Send a test mail",
+        description:
+          "Week 11. Sends a mail with a plain-text and an HTML part to Mailtrap's sandbox. to (a valid email), subject (at most 150 " +
+          "characters) and message (at most 5000 characters) are required. The sender is MAIL_FROM. A failure is logged on the server " +
+          "with its details; the answer stays short and never contains a setting's value.",
+        requestBody: writeBody("MailTestRequest", {
+          to: "ayse.yilmaz@example.com",
+          subject: "Homecoming test mail",
+          message: "Hello! This is a test mail from Homecoming.",
+        }),
+        responses: {
+          200: {
+            description: "Mailtrap accepted the mail.",
+            content: json(ref("MailTestResult"), { sent: true, to: "ayse.yilmaz@example.com", messageIds: ["0c7fd939-02cf-11ed-88c2-0a58a9feac02"] }),
+          },
+          400: errorResponse("The body can't be read, or a field breaks a rule.", {
+            missingTo: ['"to" is required.', "to"],
+            invalidTo: ['"to" must be a valid email address.', "to"],
+            longSubject: ['"subject" must be at most 150 characters.', "subject"],
+            missingMessage: ['"message" is required.', "message"],
+          }),
+          415: unsupportedType,
+          502: errorResponse("Mailtrap refused the mail or couldn't be reached (details only in the server log).", {
+            failed: ["The mail could not be sent. Try again later."],
+          }),
+          503: {
+            description: "Mail isn't set up: a setting is missing or invalid in .env. Only the names are listed.",
+            content: json(ref("MailNotConfigured"), { error: "Mail isn't set up yet.", missing: ["MAILTRAP_API_TOKEN", "MAILTRAP_INBOX_ID"] }),
+          },
+        },
+      },
+    },
+    "/api/forgot-password": {
+      post: {
+        tags: ["Login"],
+        summary: "Ask for a password reset link",
+        description:
+          "Week 11. The answer is always the same for a valid email, whether or not it has an account, so nobody can find out which " +
+          "emails exist. Only when the account exists is a token made (32 random bytes; only its SHA-256 hash is stored; valid 1 hour, " +
+          "single use) and a mail sent with <APP_URL>/reset-password?token=..., after the answer. A failed mail is only logged. No rate limiting.",
+        requestBody: writeBody("ForgotPasswordRequest", { email: "ayse.yilmaz@example.com" }),
+        responses: {
+          200: {
+            description: "Always this, for a known and an unknown email.",
+            content: json(ref("Message"), { message: "If this email has an account, we sent a link." }),
+          },
+          400: errorResponse("The email is missing or not a valid address.", {
+            missingEmail: ['"email" is required.', "email"],
+            invalidEmail: ['"email" must be a valid email address.', "email"],
+          }),
+          415: unsupportedType,
+        },
+      },
+    },
+    "/api/reset-password": {
+      post: {
+        tags: ["Login"],
+        summary: "Choose a new password with a reset token",
+        description:
+          "Week 11. token (from the mail's link), password (at least 8 characters) and confirmPassword (the same). On success the new " +
+          "bcrypt hash is stored, the token is marked used, and ALL of the user's sessions are deleted (every device is logged out). " +
+          "A token works once, for 1 hour. The token, hash and passwords are never returned or logged.",
+        requestBody: writeBody("ResetPasswordRequest", {
+          token: "<the token from the mail>",
+          password: "a-new-password",
+          confirmPassword: "a-new-password",
+        }),
+        responses: {
+          200: { description: "The password was changed.", content: json(ref("Message"), { message: "Your password was changed. Log in with your new password." }) },
+          400: errorResponse("The token is wrong, expired or used, or a password rule is broken.", {
+            invalidToken: ["This reset link isn't valid.", "token"],
+            expiredToken: ["This reset link has expired.", "token"],
+            usedToken: ["This reset link was already used.", "token"],
+            shortPassword: ['"password" must be at least 8 characters.', "password"],
+            noMatch: ['"confirmPassword" must match "password".', "confirmPassword"],
+          }),
+          415: unsupportedType,
+        },
+      },
+    },
     "/admin": {
       get: {
         tags: ["Admin (views)"],
@@ -782,6 +871,21 @@ export const openApiSpec = {
         },
       },
     },
+    "/admin/mail": {
+      get: {
+        tags: ["Admin (views)"],
+        summary: "Send a test mail (HTML)",
+        description:
+          "Admin only (Week 11). A form with recipient (the admin's own email by default), subject and message. Sending is a server " +
+          "action that calls MailService; the result (sent, or a short reason) is shown under the form. When a mail setting is missing, " +
+          "a notice at the top names it (never its value). The API equivalent is POST /api/mail/test.",
+        responses: {
+          200: { description: "The mail page of the admin panel.", content: html },
+          303: { description: "Not logged in: redirects to /login?next=/admin/mail." },
+          403: { description: "Logged in, but not an admin: the 403 page.", content: html },
+        },
+      },
+    },
     "/admin/users": {
       get: {
         tags: ["Admin (views)"],
@@ -795,6 +899,28 @@ export const openApiSpec = {
           303: { description: "Not logged in: redirects to /login?next=/admin/users. After a form: back to /admin/users with the result." },
           403: { description: "Logged in, but not an admin: the 403 page.", content: html },
         },
+      },
+    },
+    "/forgot-password": {
+      get: {
+        tags: ["Users (views)"],
+        summary: "Forgot your password? (HTML)",
+        description:
+          "Public (Week 11). One email field; sending it (a server action) always shows \"If this email has an account, we sent a link.\" " +
+          "Linked from /login. The API equivalent is POST /api/forgot-password.",
+        responses: { 200: { description: "The page.", content: html } },
+      },
+    },
+    "/reset-password": {
+      get: {
+        tags: ["Users (views)"],
+        summary: "Choose a new password (HTML)",
+        description:
+          "Public (Week 11). Opened from the reset mail with ?token=.... A wrong, expired or used token shows why, with a link to " +
+          "/forgot-password; otherwise new password and confirm. On success: a message with a link to /login, and every device is logged out. " +
+          "The API equivalent is POST /api/reset-password.",
+        parameters: [{ name: "token", in: "query", required: true, schema: { type: "string" }, description: "The token from the mail." }],
+        responses: { 200: { description: "The page (the form, or why the link doesn't work).", content: html } },
       },
     },
     "/register": {
@@ -1175,6 +1301,55 @@ export const openApiSpec = {
       },
     },
     schemas: {
+      Message: {
+        type: "object",
+        required: ["message"],
+        properties: { message: { type: "string" } },
+      },
+      ForgotPasswordRequest: {
+        type: "object",
+        required: ["email"],
+        properties: { email: { type: "string", format: "email" } },
+      },
+      ResetPasswordRequest: {
+        type: "object",
+        required: ["token", "password", "confirmPassword"],
+        properties: {
+          token: { type: "string", description: "The token from the mail's link (43 characters). Only its hash is stored." },
+          password: { type: "string", format: "password", minLength: 8 },
+          confirmPassword: { type: "string", format: "password", description: "Must be the same as password." },
+        },
+      },
+      MailTestRequest: {
+        type: "object",
+        required: ["to", "subject", "message"],
+        properties: {
+          to: { type: "string", format: "email", description: "The recipient. Mailtrap's sandbox catches it; it never reaches a real inbox." },
+          subject: { type: "string", maxLength: 150 },
+          message: { type: "string", maxLength: 5000, description: "Plain text; line breaks are kept." },
+        },
+      },
+      MailTestResult: {
+        type: "object",
+        required: ["sent", "to", "messageIds"],
+        properties: {
+          sent: { type: "boolean", enum: [true] },
+          to: { type: "string", format: "email" },
+          messageIds: { type: "array", items: { type: "string" } },
+        },
+      },
+      MailNotConfigured: {
+        type: "object",
+        required: ["error", "missing"],
+        properties: {
+          error: { type: "string", example: "Mail isn't set up yet." },
+          missing: {
+            type: "array",
+            items: { type: "string", enum: ["MAILTRAP_API_TOKEN", "MAILTRAP_INBOX_ID", "MAIL_FROM", "APP_URL"] },
+            description: "The names of the missing or invalid settings, never their values.",
+          },
+        },
+      },
       UserRole: {
         type: "object",
         required: ["role"],

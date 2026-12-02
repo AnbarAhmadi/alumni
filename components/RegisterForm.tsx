@@ -12,6 +12,11 @@ export type RegisterFormState = {
 
 type Props = {
   action: (state: RegisterFormState, formData: FormData) => Promise<RegisterFormState>;
+  // Week 11, /login/google/complete: the person's Google details. Then the email is shown
+  // read-only (it is never sent: the server takes it from the signed cookie), there are no
+  // password fields, the full name starts as Google's, and a Cancel button is shown.
+  google?: { email: string; fullName: string };
+  cancelAction?: () => Promise<void>;
 };
 
 // The names used in error messages ("Full name is required."); the API keeps its own messages.
@@ -38,8 +43,8 @@ const FIRST_GRADUATION_YEAR = 1950;
 // The register form. Each label is above its field and each error right under it
 // (globals.css: .field, .form-error). Graduation year is shown only when Alumni is chosen.
 // noValidate: the server checks every rule and answers in plain words under each field.
-export default function RegisterForm({ action }: Props) {
-  const [state, formAction, pending] = useActionState(action, {});
+export default function RegisterForm({ action, google, cancelAction }: Props) {
+  const [state, formAction, pending] = useActionState(action, google ? { values: { fullName: google.fullName } } : {});
   const [role, setRole] = useState(state.values?.role ?? "");
   const formId = useId();
   const currentYear = new Date().getFullYear();
@@ -101,9 +106,22 @@ export default function RegisterForm({ action }: Props) {
   return (
     <form action={formAction} className="form" noValidate>
       {textField("fullName", "Full name", "text", "name")}
-      {textField("email", "Email", "email", "email")}
-      {textField("password", "Password", "password", "new-password", false, "At least 8 characters.")}
-      {textField("confirmPassword", "Confirm password", "password", "new-password", false)}
+      {google ? (
+        <div className="field">
+          <label htmlFor={`${formId}-google-email`}>Email</label>
+          <p id={`${formId}-google-email-hint`} className="field-hint">
+            From your Google account. It can&apos;t be changed here.
+          </p>
+          {/* No name: it is never sent; the server uses the email Google verified. */}
+          <input id={`${formId}-google-email`} type="email" value={google.email} readOnly aria-describedby={`${formId}-google-email-hint`} />
+        </div>
+      ) : (
+        <>
+          {textField("email", "Email", "email", "email")}
+          {textField("password", "Password", "password", "new-password", false, "At least 8 characters.")}
+          {textField("confirmPassword", "Confirm password", "password", "new-password", false)}
+        </>
+      )}
 
       <fieldset
         className={roleError.invalid ? "field choice-group invalid" : "field choice-group"}
@@ -154,9 +172,20 @@ export default function RegisterForm({ action }: Props) {
         </p>
       )}
 
-      <button type="submit" className="button primary" disabled={pending}>
-        {pending ? "Creating account…" : "Create account"}
-      </button>
+      {cancelAction ? (
+        <div className="button-row">
+          <button type="submit" className="button primary" disabled={pending}>
+            {pending ? "Creating account…" : "Create account"}
+          </button>
+          <button type="submit" className="button" formAction={cancelAction} disabled={pending}>
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <button type="submit" className="button primary" disabled={pending}>
+          {pending ? "Creating account…" : "Create account"}
+        </button>
+      )}
     </form>
   );
 }

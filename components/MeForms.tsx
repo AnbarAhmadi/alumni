@@ -19,6 +19,8 @@ const ERROR_LABELS = {
   currentPassword: "Current password",
   newPassword: "New password",
   confirmPassword: "Confirm new password",
+  password: "New password", // the reset page (Week 11)
+  email: "Email",
 };
 
 // Plain words for the website (BRAND.md Voice).
@@ -30,7 +32,7 @@ function plainError(field: string, message: string) {
 }
 
 type FieldProps = {
-  state: MeFormState;
+  state: Pick<MeFormState, "errors">;
   formId: string;
   name: string;
   label: string;
@@ -42,7 +44,8 @@ type FieldProps = {
 };
 
 // One labelled field with its error right under it (globals.css: .field, .form-error).
-function Field({ state, formId, name, label, type = "text", autoComplete, defaultValue, hint, inputMode }: FieldProps) {
+// Also used by the password reset forms (Week 11).
+export function Field({ state, formId, name, label, type = "text", autoComplete, defaultValue, hint, inputMode }: FieldProps) {
   const id = `${formId}-${name}`;
   const message = state.errors?.[name];
   const describedBy = [hint && `${id}-hint`, message && `${id}-error`].filter(Boolean).join(" ") || undefined;

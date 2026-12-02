@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { ConflictError, SafetyError, UserModel, ValidationError, type Actor } from "@/models/User";
 import { BodyParseError, parseBody } from "@/lib/parseBody";
 import { recordNotFound } from "@/lib/notFound";
+import { welcomeAfterAnswer } from "@/controllers/welcomeMail";
 
 function errorResponse(message: string, status: number, field?: string) {
   return NextResponse.json(field ? { error: message, field } : { error: message }, { status });
@@ -51,6 +52,7 @@ export async function create(request: Request) {
 export async function register(request: Request) {
   try {
     const user = await UserModel.register(await parseBody(request));
+    welcomeAfterAnswer(user); // Week 11: never changes the answer
     return NextResponse.json(user, { status: 201 });
   } catch (err) {
     return handleError(err);

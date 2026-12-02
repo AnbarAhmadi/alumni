@@ -21,6 +21,9 @@ export const ACCESS_RULES = {
   "page /about": "public",
   "page /login": "public",
   "page /register": "public",
+  "page /forgot-password": "public", // Week 11: always the same answer
+  "page /reset-password": "public", // Week 11: the token in the link is the check
+  "page /login/google/complete": "public", // Week 11: the signed Google cookie is the check
   "page /users": "loggedIn",
   "page /users/[id]": "loggedIn",
   "page /users/[id]/edit": "ownerOrAdmin", // owner: the user [id]
@@ -36,11 +39,16 @@ export const ACCESS_RULES = {
   "page /admin/jobs": "admin",
   "page /admin/jobs/[id]/edit": "admin",
   "page /admin/applications": "admin",
+  "page /admin/mail": "admin", // send a test mail (Week 11)
 
   // Forms and buttons (server actions)
   "form login": "public",
   "form logout": "public",
   "form register": "public",
+  "form forgotPassword": "public", // Week 11
+  "form resetPassword": "public", // Week 11
+  "form completeGoogleProfile": "public", // Week 11: /login/google/complete; the signed Google cookie is the check
+  "form cancelGoogleProfile": "public", // Week 11
   "form applyToJob": "loggedIn", // /jobs: always as the session user, status "applied"
   "form updateMyProfile": "loggedIn", // /me: the session user only, never an id from the request
   "form changeMyPassword": "loggedIn",
@@ -60,11 +68,14 @@ export const ACCESS_RULES = {
   "form adminDeleteJob": "admin",
   "form adminChangeApplicationStatus": "admin", // /admin/applications
   "form adminDeleteApplication": "admin",
+  "form adminSendTestMail": "admin", // /admin/mail (Week 11)
 
   // API
   "POST /api/login": "public",
   "POST /api/register": "public",
   "POST /api/logout": "public", // without a session it changes nothing (204)
+  "POST /api/forgot-password": "public", // Week 11: always the same answer
+  "POST /api/reset-password": "public", // Week 11: the token is the check
   "GET /api/me": "loggedIn",
   "GET /api/users": "loggedIn",
   "POST /api/users": "admin",
@@ -82,6 +93,7 @@ export const ACCESS_RULES = {
   "DELETE /api/applications/[id]": "admin", // the admin panel (Week 10)
   "PATCH /api/jobs/[id]": "admin", // the admin panel (Week 10): edit a posting
   "DELETE /api/jobs/[id]": "admin",
+  "POST /api/mail/test": "admin", // send a test mail through MailService (Week 11)
   "GET /api/announcements": "public",
   "POST /api/announcements": "admin",
   "GET /api/announcements/[id]": "public",
@@ -90,6 +102,8 @@ export const ACCESS_RULES = {
   "DELETE /api/announcements/[id]": "admin",
   "GET /api/swagger": "public",
   "GET /api/swagger/openapi.json": "public",
+  "GET /login/google": "public", // Week 11: Login with Google, redirects to Google
+  "GET /login/google/callback": "public", // Week 11: the state cookie is the check
   "GET /api/health": "public", // deliberate exceptions: no data
   "GET /hello": "public",
   "GET /hello/[name]": "public",
