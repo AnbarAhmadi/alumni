@@ -4,6 +4,7 @@
 // response code. All data access goes through UserModel.
 import { welcomeAfterAnswer } from "@/controllers/welcomeMail";
 import {
+  CAREER_FIELDS,
   ConflictError,
   RegistrationError,
   SafetyError,
@@ -15,6 +16,8 @@ import {
   type User,
 } from "@/models/User";
 import { formDataToObject } from "@/lib/parseBody";
+import { headers } from "next/headers";
+import { consume, ipEmailKey, TOO_MANY } from "@/lib/rateLimit";
 
 export type Result<T> = {
   ok: boolean;
@@ -52,7 +55,9 @@ export async function create(formData: FormData): Promise<Result<User>> {
 
 // The /register form (Week 10): same model function as POST /api/register.
 // On an error, errors lists every invalid field (a taken email is one error on "email").
+// Week 11 (ddd.md Rate limiting): 10 attempts for this IP and email in 15 minutes.
 export async function register(formData: FormData): Promise<Result<UserAccount>> {
+  if (consume("register", ipEmailKey(await headers(), formData.get("email"))) > 0) return { ok: false, error: TOO_MANY, errors: [] };
   try {
     const user = await UserModel.register(formDataToObject(formData));
     welcomeAfterAnswer(user); // Week 11: never changes the result
@@ -67,10 +72,13 @@ export async function register(formData: FormData): Promise<Result<UserAccount>>
   }
 }
 
-// The edit form sends the fields to change; empty fields are left as they were.
+// The edit form sends the fields to change; an empty name, email or age is left as it was.
+// Career info (Week 11): an empty career field clears it, so it is sent as "".
 export async function update(id: string | number, formData: FormData): Promise<Result<User>> {
+  const input = formDataToObject(formData);
+  for (const field of CAREER_FIELDS) if (formData.has(field) && input[field] === undefined) input[field] = "";
   return attempt(
-    () => UserModel.update(toId(id), formDataToObject(formData)),
+    () => UserModel.update(toId(id), input),
     `User "${id}" not found.`,
   );
 }

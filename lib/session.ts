@@ -9,6 +9,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { SessionModel } from "@/models/Session";
 import { UserModel, type UserAccount } from "@/models/User";
+import { secureCookies } from "./site";
 import { SESSION_COOKIE } from "./sessionCookie";
 
 export { SESSION_COOKIE };
@@ -19,19 +20,23 @@ function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-const cookieOptions = {
-  httpOnly: true, // JavaScript in the page can't read it
-  sameSite: "lax" as const,
-  secure: process.env.NODE_ENV === "production", // HTTPS only in production
-  path: "/",
-};
+// Read on every call (not once at build time): `secure` follows APP_URL (lib/site.ts), so the
+// cookie also works while the site first runs over plain http on an IP address.
+function cookieOptions() {
+  return {
+    httpOnly: true, // JavaScript in the page can't read it
+    sameSite: "lax" as const, // always: not sent on cross-site posts
+    secure: secureCookies(), // HTTPS only when APP_URL starts with https://
+    path: "/",
+  };
+}
 
 // Starts a session for the user: a new row and the cookie, both valid for 7 days.
 export async function createSession(userId: number): Promise<void> {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_SECONDS * 1000);
   await SessionModel.create({ tokenHash: hashToken(token), userId, expiresAt });
-  (await cookies()).set(SESSION_COOKIE, token, { ...cookieOptions, maxAge: SESSION_SECONDS });
+  (await cookies()).set(SESSION_COOKIE, token, { ...cookieOptions(), maxAge: SESSION_SECONDS });
 }
 
 // Whether the request sent a session cookie at all (valid or not).
@@ -59,7 +64,7 @@ export async function destroySession(): Promise<void> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (token) await SessionModel.removeByTokenHash(hashToken(token));
-  cookieStore.set(SESSION_COOKIE, "", { ...cookieOptions, maxAge: 0 });
+  cookieStore.set(SESSION_COOKIE, "", { ...cookieOptions(), maxAge: 0 });
 }
 
 // After a password change (Week 10): logs the user out everywhere else, keeping this session.

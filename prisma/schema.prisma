@@ -41,6 +41,14 @@ model User {
   passwordHash   String?
   // Week 11: Google's stable user id ("sub"), once the account is linked to Google. Never returned.
   googleId       String? @unique
+  // Career info (Week 11, ddd.md Career info): all optional, checked by models/User.ts.
+  currentCompany String?
+  jobTitle       String?
+  city           String?
+  sector         String?
+  sectorOther    String? // only when sector is "Other"
+  linkedinUrl    String?
+  bio            String?
 
   // Relations only (no columns in users): see job_postings and applications below.
   jobPostings    JobPosting[]

@@ -1,6 +1,9 @@
 "use client";
 
 import { useActionState, useId } from "react";
+import type { Career } from "@/models/User";
+import type { CareerField } from "@/lib/career";
+import CareerFields, { careerError } from "./CareerFields";
 import { friendlyError } from "./friendlyError";
 
 // What the /me actions return (Week 10).
@@ -8,6 +11,7 @@ export type MeFormState = {
   errors?: Record<string, string>; // the model's message for each invalid field
   values?: Record<string, string>; // what was typed (never a password)
   done?: string; // the success line
+  at?: number; // when the action answered: a new value remounts the form (ProfileForm)
 };
 
 type Action = (state: MeFormState, formData: FormData) => Promise<MeFormState>;
@@ -78,23 +82,31 @@ function Done({ state }: { state: MeFormState }) {
 
 type ProfileProps = {
   action: Action;
-  user: { fullName: string; school?: string; graduationYear?: number; isAlumni: boolean };
+  user: { fullName: string; school?: string; graduationYear?: number; isAlumni: boolean } & Career;
 };
 
-// Edit my details: full name, school, and graduation year for graduates. Email and role
-// are not editable here. Keeps what was typed on an error.
+// Edit my details: full name, school, graduation year for graduates, and the career info
+// (Week 11; an empty field clears it). Email and role
+// are not editable here. Keeps what was typed on an error; after a save it shows the saved
+// values. The form is keyed on `at`, so it is rebuilt from fresh defaults after every answer:
+// React's automatic form reset would otherwise put the select back on its first option.
 export function ProfileForm({ action, user }: ProfileProps) {
   const [state, formAction, pending] = useActionState(action, {});
   const formId = useId();
   const value = (name: string, saved?: string | number) => state.values?.[name] ?? (saved === undefined ? "" : String(saved));
   return (
-    <form action={formAction} className="form" noValidate>
+    <form key={state.at ?? 0} action={formAction} className="form" noValidate>
       <Done state={state} />
       <Field state={state} formId={formId} name="fullName" label="Full name" autoComplete="name" defaultValue={value("fullName", user.fullName)} />
       <Field state={state} formId={formId} name="school" label="School (optional)" autoComplete="organization" defaultValue={value("school", user.school)} hint="Leave it empty to remove it." />
       {user.isAlumni && (
         <Field state={state} formId={formId} name="graduationYear" label="Graduation year" autoComplete="off" inputMode="numeric" defaultValue={value("graduationYear", user.graduationYear)} />
       )}
+      <CareerFields
+        formId={formId}
+        valueOf={(field: CareerField) => value(field, user[field])}
+        errorOf={(field: CareerField) => (state.errors?.[field] ? careerError(field, state.errors[field]) : undefined)}
+      />
       <button type="submit" className="button primary" disabled={pending}>
         {pending ? "Saving…" : "Save my details"}
       </button>

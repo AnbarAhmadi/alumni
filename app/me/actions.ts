@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { CAREER_FIELDS } from "@/lib/career";
 import { redirect } from "next/navigation";
 import * as MeController from "@/controllers/MeController";
 import { guardForm } from "@/lib/guard";
@@ -16,10 +17,16 @@ function fieldErrors(errors: { field: string; message: string }[]) {
 export async function updateMyProfileAction(_state: MeFormState, formData: FormData): Promise<MeFormState> {
   const user = (await guardForm("form updateMyProfile", "/me"))!;
   const result = await MeController.updateProfile(user.id, formData);
-  const values = { fullName: String(formData.get("fullName") ?? ""), school: String(formData.get("school") ?? ""), graduationYear: String(formData.get("graduationYear") ?? "") };
-  if (!result.ok) return { errors: fieldErrors(result.errors ?? []), values };
-  revalidatePath("/", "layout"); // the header shows the name
-  return { done: "Your details are saved.", values };
+  const values = Object.fromEntries(
+    ["fullName", "school", "graduationYear", ...CAREER_FIELDS].map((name) => [name, String(formData.get(name) ?? "")]),
+  );
+  // `at` makes the form start again from these values (see ProfileForm), not from what React's
+  // automatic form reset would leave.
+  if (!result.ok) return { errors: fieldErrors(result.errors ?? []), values, at: Date.now() };
+  // Every page that shows these details: /me, /users, /users/:id and the header's name. The
+  // action's answer carries the fresh /me, so the form shows the SAVED (trimmed) values.
+  revalidatePath("/", "layout");
+  return { done: "Your details are saved.", at: Date.now() };
 }
 
 // The passwords are never sent back to the form.

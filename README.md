@@ -8,6 +8,48 @@ Data design: see [ddd.md](ddd.md)
 
 ---
 
+## ⚡ Run it in 5 minutes
+
+1. **Install** [Docker Desktop](https://www.docker.com/products/docker-desktop/) (start it) and [Node.js 24](https://nodejs.org/) (22.18+ also works; the seed runs a `.mts` file directly).
+2. **Clone** and open the folder:
+   ```bash
+   git clone https://github.com/AnbarAhmadi/alumni.git
+   cd alumni
+   ```
+3. **Settings:** copy the example file and fill in the values (`cp .env.example .env`; in PowerShell `Copy-Item .env.example .env`).
+   - **Required:** `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` (any values you like, for the local database) and `DATABASE_URL` (the same three values in `postgresql://USER:PASSWORD@localhost:5432/DB`).
+   - **Optional:** `MAILTRAP_API_TOKEN`, `MAILTRAP_INBOX_ID`, `MAIL_FROM` (mail: welcome and password reset; without them no mail is sent, everything else works), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `APP_URL` (Login with Google; without them the button says it isn't set up).
+   - Never commit `.env` (it is git-ignored).
+4. **Database, packages, data and app:**
+   ```bash
+   docker compose up -d db        # PostgreSQL in Docker
+   npm install
+   npx prisma generate            # the Prisma Client (git-ignored, so a fresh clone needs it)
+   npx prisma migrate deploy      # create the tables
+   npx prisma db seed             # fake development data + the 3 demo accounts
+   npm run dev
+   ```
+5. **Open** http://localhost:3000 and log in with a demo account (password `homecoming-demo`, development only):
+
+   | Email | Role |
+   | --- | --- |
+   | `admin@homecoming.test` | Admin: `/admin`, `/admin/stats`, Download CSV on `/users` |
+   | `alumni@homecoming.test` | Alumni, with career info |
+   | `student@homecoming.test` | Student |
+
+6. **Your own admin:** register on `/register`, then `npm run make-admin -- you@example.com`.
+
+### Troubleshooting
+
+- **`Cannot connect to the Docker daemon` / `P1001: Can't reach database server`:** Docker Desktop isn't running, or `db` isn't up. Start Docker Desktop, then `docker compose up -d db` and check `docker compose ps` (the `db` service is `healthy`).
+- **PowerShell: "running scripts is disabled on this system" for `npm`/`npx`:** allow scripts for this window only: `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`, then run the command again.
+- **`Cannot find module '../generated/prisma/client'` or Prisma type errors:** run `npx prisma generate`. Do it again after every change to `prisma/schema.prisma` (and after `npm install` on a fresh clone).
+- **Port in use (`EADDRINUSE: 3000` or `5432`):** another app uses the port. Stop it, or run the app on another port: `npm run dev -- -p 3001`. For `5432`, stop the other PostgreSQL (the `db` container publishes 5432).
+- **"Too many attempts, try again later":** the login, register, forgot-password and Google limits (see [ddd.md](ddd.md), Rate limiting). Wait 15 minutes, or restart `npm run dev` (the counts are in memory).
+- More: Getting Started and Database below, and [ddd.md](ddd.md).
+
+---
+
 ## 📖 About
 
 Homecoming, the web-based alumni tracking system, is a centralized platform built to strengthen the connection between Istanbul University and its graduates, since universities frequently lose contact with students after graduation. It aims to replace scattered, department-by-department record-keeping with one central database, keep alumni information current through user-driven profile updates, and help current students and graduates connect for mentorship and professional networking.
@@ -36,26 +78,29 @@ This project is being built incrementally over the semester. Status is updated w
 - [x] **Week 10:** Roles and register: a `role` for every user (`ADMIN`, `ALUMNI`, `STUDENT`) and a `passwordHash` (bcrypt, through `bcryptjs`) in a new migration; a `/register` page (in the shared layout, with a "Register" link in the navigation) and `POST /api/register`, both following the register rules in [ddd.md](ddd.md); the password hash is never returned, shown or logged. The role permissions come later (see Upcoming)
 - [x] **Week 10:** Login and logout: a `sessions` table (new migration) holding only the SHA-256 hash of each session token; a `/login` page; a "Log out" button in the header, which shows "Log in" and "Register" or the logged-in user's name; and `POST /api/login`, `POST /api/logout` and `GET /api/me`. Sessions last 7 days in an `httpOnly` cookie, and an unknown email and a wrong password get the same answer ("Email or password is wrong.")
 
-- [x] **Week 10:** Access rules: every page, form and API endpoint is public, logged in, owner or admin, or admin only, from one rules map (`lib/access.ts`) and one guard (`lib/guard.ts`: `withAuth` for the API, `guardPage` for pages, `guardForm` for server actions; `proxy.ts` sends visitors without a cookie to `/login?next=...` with `303`); a designed 403 page; `401`/`403` JSON for the API; applying always uses the session user; registering logs you in; buttons you may not use are hidden. See Access rules below and in [ddd.md](ddd.md)
+- [x] **Week 10:** Access rules: every page, form and API endpoint is public, logged in, owner or admin, or admin only (Week 11 adds student or alumni, for applying), from one rules map (`lib/access.ts`) and one guard (`lib/guard.ts`: `withAuth` for the API, `guardPage` for pages, `guardForm` for server actions; `proxy.ts` sends visitors without a cookie to `/login?next=...` with `303`); a designed 403 page; `401`/`403` JSON for the API; applying always uses the session user; registering logs you in; buttons you may not use are hidden. See Access rules below and in [ddd.md](ddd.md)
 - [x] **Week 10:** Admin panel, part 1: `/admin` (a dashboard with users by role and the counts) and `/admin/users` (change a role, edit, delete), admin only, with an "Admin" link in the header for admins; `PATCH /api/users/:id/role`; safety rules in the model (an admin can't delete themselves, the last admin can't be demoted or deleted); `npm run make-admin -- <email>`, and the seed no longer creates an admin
 - [x] **Week 10:** Admin panel, part 2: `/admin/announcements` (create, edit, delete), `/admin/jobs` (every posting with its owner; create for a chosen owner, edit, delete) and `/admin/applications` (applicant, posting, status; change the status to applied, reviewed, hired or rejected, anything else is refused; delete), admin only, linked from the cards on `/admin`
-- [x] **Week 10:** Navigation by role: one menu list (`lib/navigation.ts`) built from the access rules, so the header shows only pages you may open (logged out: Home, About, Announcements, Log in, Register; logged in: also Users, My profile, your name with a role label and Log out; admins also Admin), with the current page marked (`aria-current="page"`). See Navigation in [ddd.md](ddd.md)
+- [x] **Week 10:** Navigation by role: one menu list (`lib/navigation.ts`) built from the access rules, so the header shows only pages you may open (logged out: Home, About, Announcements, Log in, Register; logged in: also Users and Jobs, and your name, which opens My profile, My applications and Log out (admins: My profile and Log out only) (Week 11; before that they were separate items with a role label); admins also Admin), with the current page marked (`aria-current="page"`). See Navigation in [ddd.md](ddd.md)
 - [x] **Week 10:** My pages: `/me` (My profile: your details with a role label, an edit form for full name, school and graduation year, and Change password, which logs out your other devices) and `/me/applications` (your applications with title, company, status and date, Withdraw, or "No applications yet."), always for the logged-in user only; the menu's "My profile" now links to `/me`, next to "My applications"
 - [x] **Week 10:** Jobs: `/jobs` (logged in, "Jobs" in the menu) lists every job posting, newest first, with title, company, city and who posted it, and an Apply button, or a disabled "Applied" once you applied; applying is always as the logged-in user with status `applied`, a second application to the same posting is refused, and "No postings yet." when there are none
 - [x] **Week 11:** Mail through an outside service (Mailtrap's Email Sandbox), built in three layers: Controller -> `MailService` (`services/`) -> `MailtrapProvider` (`providers/`); `/admin/mail` (admin only, "Mail" on `/admin`) sends a test mail (recipient, subject, message) and shows the result under the form; `POST /api/mail/test` does the same as JSON (Swagger, logger). Settings in `.env`; without them the app still runs and says what is missing. See Layers and Outside services below
 - [x] **Week 11:** Welcome mail and password reset: after a successful registration a short welcome mail is sent (a failed mail never stops registration; it is only logged). A new `password_resets` table (migration `20261202154135_add_password_resets`), `/forgot-password` ("Forgot your password?" on `/login`; always the same answer, "If this email has an account, we sent a link.") and `/reset-password?token=...` (new password and confirm; a wrong, expired or used link says so), with `POST /api/forgot-password` and `POST /api/reset-password`. Tokens are 32 random bytes, only their SHA-256 hash is stored, valid 1 hour, single use; a reset logs the user out on every device. See Password reset below
 - [x] **Week 11:** Login with Google (OAuth 2.0): "Log in with Google" on `/login` and `/register` (an outlined button under an "or" line) -> `GET /login/google` (a state cookie, then Google) -> `GET /login/google/callback` (checks the state, accepts only verified emails, logs in a linked account or links one with the same email). Migration `20261202180701_add_google_login` adds `users.googleId` and makes `passwordHash` optional (an account made with Google has no password and gets the same generic login error). A new person finishes on `/login/google/complete` (full name, Alumni or Student, graduation year, school; the Google email read-only), gets an account with no password and is logged in. After login: the `next` page, else home. See Login with Google below
+- [x] **Week 11:** A new look, "bright editorial" (layout and colours only, no logic changes): new colours, type and shapes in [BRAND.md](BRAND.md) and [DESIGN.md](DESIGN.md), a floating frosted header, a centred homepage hero with feature sections and questions, a dense footer, and new screenshots in [docs/design/](docs/design/)
+- [x] **Week 11:** Career info on profiles: optional current company, job title, city, sector (one of 14; with "Other" the person types their own in "Your sector", migration `20261208140000_add_sector_other`), LinkedIn address and a bio of up to 500 characters (migration `20261208120000_add_career_info`), checked on the server and edited on `/me`, `/users/:id/edit` and `PUT`/`PATCH /api/users/:id`, shown on `/users/:id`. The seed gives graduates realistic career values and adds three demo accounts (see Demo accounts)
+- [x] **Week 11:** Alumni Directory on `/users`: search by name or company, filters for role, graduation year, city and sector (the options come from the saved data), sort by name A–Z or graduation year (newest first), 10 per page, a count, Clear filters and an empty state. All on the server and in the URL, so a filtered list can be shared; `GET /api/users` takes the same parameters (see Alumni Directory). Emails are shown only to admins and to the user themselves
+- [x] **Week 12:** Ready for Coolify (Docker, Traefik in front, PostgreSQL in its own container): a production `Dockerfile` (multi-stage, non-root, `HEALTHCHECK` on `/api/health`), a start script that applies the migrations, can seed an empty database (`SEED_DEMO=true`) and can make the first admin (`ADMIN_EMAIL`), `/api/health` with a database check, and safe reverse-proxy settings (secure cookies only with an `https` `APP_URL`, the client IP and protocol from the proxy's headers). See Deploy with Coolify
+- [x] **Week 11:** Admin statistics on `/admin/stats` (totals, the employed share, alumni per graduation year and per sector, top 10 cities and companies, as plain CSS bars with their numbers as text) and CSV export of the directory ("Download CSV" on `/users` and `GET /api/users/export.csv`, admin only, the current filters, safe against CSV injection; see Admin statistics and CSV export)
 
 ### Upcoming
 
 - [ ] **Hosted database:** Supabase (hosted PostgreSQL). The app already stores users and announcements in PostgreSQL (in Docker) through Prisma; this item is about hosting it
 - [ ] **Alumni status:** stored on the user as `isAlumni` (true or false, default false) and an optional `graduationYear`, shown in the existing user pages and API, with no separate alumni table (see [ddd.md](ddd.md))
-- [ ] **Alumni Directory:** search graduates by year, program, company or city
 - [ ] **My Profile:** graduates keep their own contact and career details up to date
 - [ ] **Mentorship:** connect current students with graduates
 - [ ] **Events & Reunions, Careers & Jobs, News & Success Stories, Contact** pages (shown as "Coming soon" on the home page today)
-- [ ] **Accounts:** rate limiting of login and forgot-password attempts, and email verification
-- [ ] **Data export:** export records to CSV and Excel
+- [ ] **Accounts:** email verification, and rate limits kept in a shared store (they are in memory today)
 
 ---
 
@@ -99,6 +144,7 @@ alumni/
 │   ├── globals.css                       # The one stylesheet, built from the DESIGN.md variables (colours, fonts, spacing, radius)
 │   ├── admin/                            # The admin panel (Week 10), admin only
 │   │   ├── page.tsx                      # /admin: the dashboard (users by role, counts, sections)
+│   │   ├── stats/page.tsx                # /admin/stats (Week 11): totals and CSS bar lists (AdminController.stats)
 │   │   ├── mail/                         # /admin/mail (Week 11): send a test mail
 │   │   │   ├── page.tsx                  # The page: missing-settings notice and the test mail form
 │   │   │   └── actions.ts                # Server action: adminSendTestMailAction (guardForm) -> AdminMailController
@@ -144,7 +190,7 @@ alumni/
 │   │   ├── [[...slug]]/
 │   │   │   └── route.ts                  # Any unknown /api path, any method: 404 { "error": "Not found", "reason": "No route GET /api/..." } (Week 7)
 │   │   ├── health/
-│   │   │   └── route.ts                  # GET /api/health: says the server is running
+│   │   │   └── route.ts                  # GET /api/health: 200 {"status":"ok"} after a database check, 503 when it fails (Week 12)
 │   │   ├── register/
 │   │   │   └── route.ts                  # POST /api/register → ApiUserController.register (Week 10)
 │   │   ├── login/
@@ -157,6 +203,8 @@ alumni/
 │   │   │   └── route.ts                  # POST /api/forgot-password → ApiPasswordResetController.forgot (Week 11)
 │   │   ├── reset-password/
 │   │   │   └── route.ts                  # POST /api/reset-password → ApiPasswordResetController.reset (Week 11)
+│   │   ├── users/export.csv/
+│   │   │   └── route.ts                  # GET /api/users/export.csv → ApiUserController.exportCsv (Week 11, admin only)
 │   │   ├── mail/
 │   │   │   └── test/
 │   │   │       └── route.ts              # POST /api/mail/test → ApiMailController.sendTest (Week 11, admin only)
@@ -216,7 +264,7 @@ alumni/
 │   ├── AdminController.ts                # For /admin and /admin/users: counts, users with roles, change role, delete (Week 10)
 │   ├── AnnouncementController.ts         # For /announcements: calls AnnouncementModel and returns { ok, data, error, field }
 │   ├── HomeController.ts                 # For /: read-only counts and the newest announcements and job postings (Week 9)
-│   └── UserDirectoryController.ts        # For /users and /users/:id: read-only users with their alumni status (Week 9)
+│   └── UserDirectoryController.ts        # For /users and /users/:id: read-only; Week 11: the directory's search, filters, pages and email privacy
 ├── services/                             # SERVICES (Week 11): the app logic for one outside job
 │   ├── MailService.ts                    # Checks input and settings, builds the mail, calls the provider, logs failures
 │   ├── mailTemplates.ts                  # The look of every mail: plain text and HTML with inline BRAND.md colours
@@ -227,8 +275,12 @@ alumni/
 │   ├── MailtrapProvider.ts               # Mailtrap's Email Sandbox API (one HTTPS request)
 │   └── GoogleAuthProvider.ts             # Google OAuth 2.0: the sign-in address and the code exchange (plain HTTPS, Week 11)
 ├── components/                           # VIEWS (React components)
-│   ├── UserTable.tsx                     # Table of users: name (link), email, school, alumni badge, graduation year, Edit, Delete
-│   ├── UserDetails.tsx                   # Profile header: initials avatar, name, alumni badge, email, school, graduation year
+│   ├── UserTable.tsx                     # The directory table: name (link), role, graduation year, company, job title, city, email or "Hidden", Edit, Delete
+│   ├── DirectoryFilters.tsx              # The directory's GET filter form: name or company, role, year, city, sector, sort (Week 11)
+│   ├── StatBars.tsx                      # A bar list for /admin/stats: label, CSS bar, number and percent as text (Week 11)
+│   ├── Pagination.tsx                    # "Page 2 of 3" with Previous and Next, keeping the filters (Week 11)
+│   ├── UserDetails.tsx                   # Profile header: initials avatar, name, alumni badge, email, school, graduation year, career info
+│   ├── CareerFields.tsx                  # The career fields of the /me and edit forms: company, job title, city, sector (+ "Your sector" for Other), LinkedIn, bio (Week 11)
 │   ├── UserForm.tsx                      # Create and edit form; shows errors under the right field (client component)
 │   ├── LoginForm.tsx                     # The login form: email kept on an error, the generic error under the form (client component, Week 10)
 │   ├── RegisterForm.tsx                  # The register form: every error under its field, graduation year only for Alumni (client component, Week 10); also the Google complete form (no passwords, email read-only, Cancel; Week 11)
@@ -236,7 +288,8 @@ alumni/
 │   ├── StatusPage.tsx                    # The shared look of the 404 and 500 pages: large serif code, one line, buttons
 │   ├── EmptyState.tsx                    # The one empty state: a dashed frame, one sentence, an optional button
 │   ├── CountUp.tsx                       # The homepage numbers: count up once (client component; the final number works without JS)
-│   ├── SiteHeader.tsx                    # The header: the "Homecoming" wordmark and the navigation (layout and global-error)
+│   ├── SiteHeader.tsx                    # The header: the "Homecoming" wordmark, the main bar and the account menu (layout and global-error)
+│   ├── AccountMenu.tsx                   # The user's name as a dropdown (<details>): My profile, My applications (not for admins), Log out; Escape and outside click close it (Week 11)
 │   ├── SiteFooter.tsx                    # The footer (layout and global-error)
 │   ├── friendlyError.ts                  # Turns model messages into plain form messages ("fullName" is required. -> Full name is required.)
 │   ├── JobPostingTable.tsx               # A user's job postings (title, company, city), or "No postings yet."
@@ -249,6 +302,9 @@ alumni/
 │   ├── AnnouncementForm.tsx              # Create and edit form: labels above fields, errors under the right field (client component)
 │   └── DeleteAnnouncementButton.tsx      # Reuses DeleteUserButton with the announcement title in the confirmation
 ├── lib/                                  # Helpers shared by the routes, controllers and models
+│   ├── csv.ts                            # CSV (Week 11): RFC 4180 cells, the apostrophe against CSV injection, UTF-8 BOM
+│   ├── directory.ts                      # Alumni directory (Week 11): reads the URL query (q, role, graduationYear, city, sector, sort, page), builds page links
+│   ├── career.ts                         # Career info (Week 11): field names, the 14 sectors (with "Other"), the length limits and `sectorLabel` (no server imports)
 │   ├── access.ts                         # THE access rules map (Week 10): one rule per page, form and endpoint, decide(), can(), safeNext()
 │   ├── guard.ts                          # The access guard (Week 10): withAuth (API), guardPage (pages), guardForm (server actions)
 │   ├── sessionCookie.ts                  # The session cookie's name, shared by lib/session.ts and proxy.ts (Week 10)
@@ -257,9 +313,12 @@ alumni/
 │   ├── prisma.ts                         # The one shared Prisma Client (pg adapter), reused across hot reloads
 │   ├── redact.ts                         # Replaces bcrypt hashes (Week 10), the Mailtrap token and reset tokens (Week 11) with [redacted] in logs
 │   ├── session.ts                        # createSession, getCurrentUser, destroySession: the session cookie and token (Week 10)
+│   ├── site.ts                           # Behind the proxy (Week 12): APP_URL, secure cookies only for https, the client IP and the site's origin from X-Forwarded-*
 │   └── withLogger.ts                     # Wraps every /api route handler: one log line per request, safe 500 answer, logs/error.log (Week 7); logServerError for handled failures (Week 11)
 ├── scripts/
-│   └── make-admin.mts                    # npm run make-admin -- <email>: makes a registered user an ADMIN (Week 10)
+│   ├── make-admin.mts                    # npm run make-admin -- <email>: makes a registered user an ADMIN (Week 10)
+│   ├── start-tasks.mts                   # Container start (Week 12): prisma migrate deploy, SEED_DEMO (empty users table only), ADMIN_EMAIL
+│   └── docker-start.sh                   # The image's CMD: start-tasks.mts, then exec node server.js
 ├── prisma/                               # Database structure (Prisma Migrate) and the development seed
 │   ├── schema.prisma                     # The six tables (users, announcements, job_postings, applications, sessions, password_resets) and the Role enum, following ddd.md
 │   ├── seed.mts                          # Development seed: fake users, announcements, job postings and applications
@@ -288,26 +347,37 @@ alumni/
 ├── package.json                          # Project name, npm scripts and dependencies
 ├── package-lock.json                     # Exact installed versions of the dependencies
 ├── .gitignore                            # Keeps node_modules, .next, generated/, logs/, .env files and local Postman files out of Git
-├── Dockerfile                            # Multi-stage build of the app image (node:24-alpine, standalone server, non-root user)
+├── Dockerfile                            # Production image (Week 12): deps, build, start tools, small runner (node:24-alpine, non-root, HEALTHCHECK)
 ├── docker-compose.yml                    # Services: web (the app) and db (PostgreSQL 17 with the postgres_data volume)
-├── .dockerignore                         # Keeps node_modules, .next, .git, .env files and Postman files out of the image
+├── .dockerignore                         # Keeps .env files, .git, node_modules, logs, docs and screenshots out of the image
 ├── .env.example                          # Example settings (database, and the mail names with placeholders, Week 11); copy to .env (never commit .env)
 ├── AGENTS.md                             # Notes for AI coding tools about this Next.js version (written by next dev)
 ├── CLAUDE.md                             # Points to AGENTS.md
 ├── ddd.md                                # Data design: data dictionary, types, validation, ER diagram, planned database
-├── BRAND.md                              # Brand kit (Week 9): name, colours, type, shape, voice and wordmark
-├── DESIGN.md                             # Design rules (Week 9): references, CSS variables and page rules, based on BRAND.md
+├── BRAND.md                              # Brand kit (Week 9, "bright editorial" since Week 11): name, colours with contrast, type, shape, voice, wordmark, motion
+├── DESIGN.md                             # Design rules (Week 9, updated Week 11): references, CSS variables and page rules, based on BRAND.md
 ├── docs/
-│   └── design/                           # Screenshots of the site's design
-│       ├── before-users.png              # /users before the Week 9 design change
-│       ├── before-user.png               # /users/1 before the Week 9 design change
-│       ├── after-home.png                # The new homepage, with the hero band and the real numbers (Week 9)
-│       ├── after-announcements.png       # The new /announcements list (Week 9)
-│       ├── after-announcement.png        # The new announcement page, /announcements/:id (Week 9)
-│       ├── after-users.png               # The new /users table (Week 9)
-│       ├── after-user.png                # The new profile page, /users/:id (Week 9)
-│       ├── after-404.png                 # The new 404 page, /banana (Week 9)
-│       └── after-500.png                 # The new 500 page, /users with the database stopped (Week 9)
+│   └── design/                           # Screenshots of the site's design (1440 px wide, plus two at 390 px)
+│       ├── before-users.png              # /users before the Week 9 design change (history)
+│       ├── before-user.png               # /users/1 before the Week 9 design change (history)
+│       ├── after-home.png                # The homepage: centred hero, feature sections, questions (Week 11 look)
+│       ├── after-home-phone.png          # The homepage at phone width (390 px)
+│       ├── after-announcements.png       # /announcements
+│       ├── after-announcement.png        # /announcements/:id
+│       ├── after-users.png               # /users (top of the table)
+│       ├── after-users-phone.png         # /users at phone width, with the wrapped header
+│       ├── after-user.png                # /users/1
+│       ├── after-login.png               # /login with "Log in with Google"
+│       ├── after-register.png            # /register
+│       ├── after-jobs.png                # /jobs
+│       ├── after-admin.png               # /admin, the dashboard
+│       ├── after-admin-users.png         # /admin/users (top of the table)
+│       ├── after-admin-stats.png         # /admin/stats (Week 11)
+│       ├── after-me.png                  # /me: role badge and Log out (Week 11)
+│       ├── after-header-menu.png         # the header with the account menu open (Week 11)
+│       ├── after-header-menu-phone.png   # the same at phone width
+│       ├── after-404.png                 # The 404 page, /banana
+│       └── after-500.png                 # The 500 page, /users with the database unreachable
 └── README.md                             # This file
 ```
 
@@ -331,7 +401,7 @@ Users have **three controllers** for the **same model**, because the clients nee
 
 - **`ApiUserController`** is for programs (curl, Postman, Swagger). It returns JSON with HTTP status codes (`200`, `201`, `204`, `400`, `404`, `409`, `415`); an unexpected error becomes `500` in `withLogger`. It also answers `POST /api/register` (Week 10).
 - **`UserController`** is for the web forms (create, edit, delete, and register since Week 10) and the edit page. It returns a result object `{ ok, data, error, field }` (register adds `errors`, every invalid field), and the page decides which view to show. Register on the page and on the API call the same model function, `UserModel.register`.
-- **`UserDirectoryController`** (Week 9) only reads: the `/users` table and the `/users/:id` profile, with the alumni status. `HomeController` does the same for the homepage numbers and latest items.
+- **`UserDirectoryController`** (Week 9) only reads: the `/users` directory (Week 11: search, filters, pages) and the `/users/:id` profile, with the alumni status; it leaves the email out unless the viewer may see it. `HomeController` does the same for the homepage numbers and latest items.
 
 All of them reach the data only through `UserModel`, which stores it in PostgreSQL. Moving from memory to the database changed only the model files, plus `await` in the controllers, pages and server actions that call them.
 
@@ -400,7 +470,7 @@ Controller ──► Model ──► PostgreSQL        (data, as today)
 - The values go only in `.env`, which is never committed; `.env.example` has the same names with placeholders.
 - **The app starts and runs without them.** They are read only when a mail is sent. `/admin/mail` then shows a notice naming the missing settings (names only), sending answers "Mail isn't set up yet.", and the API answers `503` with the missing names.
 - **Failures:** if Mailtrap refuses the mail or can't be reached (10 s timeout), the page says "The mail could not be sent. Try again later." and the API answers `502`. The details (Mailtrap's status and error text) go to the terminal and `logs/error.log`. The API token is never shown, returned or logged (`lib/redact.ts` also replaces it with `[redacted]`).
-- **Mail look:** each mail has a plain-text part and a small HTML part with inline styles in the BRAND.md colours (email clients ignore stylesheets): the "Homecoming" wordmark, a white card with an accent top bar, the message, and a footer link to `APP_URL`.
+- **Mail look:** each mail has a plain-text part and a small HTML part with inline styles in the BRAND.md colours (email clients ignore stylesheets): the navy "Homecoming" wordmark on the `#F9F8F6` page colour, a white card with a thin border, radius 12 and a blue accent top bar, a navy pill button for a link, and a footer link to `APP_URL`.
 
 ### Set up mail
 
@@ -438,16 +508,17 @@ Controller ──► Model ──► PostgreSQL        (data, as today)
 | `/forgot-password` | GET, POST (form) | "Forgot your password?" (Week 11): one email field. Sending it always shows "If this email has an account, we sent a link.", for a known and an unknown email alike; only a known one gets the mail |
 | `/reset-password?token=...` | GET, POST (form) | "Choose a new password" (Week 11), opened from the mail: new password (at least 8 characters) and confirm. A wrong, expired (after 1 hour) or used link shows why, with "Ask for a new link". On success: "Your password was changed. Every device was logged out." and a Log in button |
 | `/login` | POST (form) | Log in. On success, the session cookie and a `303` redirect to the home page. On a failure, the same form with the email kept (never the password) and "Email or password is wrong." in `--color-danger`, or "Email is required." / "Password is required." under the missing field |
-| Any page | POST (form) | The header's "Log out" button (only when logged in): deletes the session, clears the cookie and redirects (`303`) to the home page. Logged out, the header shows "Log in" and "Register"; logged in, the user's name (a link to their page) and "Log out" |
-| `/users` | GET | Table of all users (name, email, school, alumni badge, graduation year) , a count line ("20 users, 12 of them alumni."), and the "Add a user" form; "No users yet. Add the first one." when there are none |
+| Any page | POST (form) | "Log out" (only when logged in; in the header's account menu, and a button on `/me` since Week 11): deletes the session, clears the cookie and redirects (`303`) to the home page. Logged out, the header shows "Log in" and "Register"; logged in, the user's name as a menu button |
+| `/users` | GET | The Alumni Directory (Week 11): a filter form (admins also get Download CSV) (`q`, `role`, `graduationYear`, `city`, `sector`, `sort`, `page` in the URL), the count ("13 users found"), Clear filters, a table (name, role, graduation year, company, job title, city, email or "Hidden"), Previous/Next, an empty state ("No one matches these filters."), and the "Add a user" form for admins |
 | `/users` | POST (form) | Add a user, or delete one from a table row |
-| `/users/:id` | GET | The user's profile (initials avatar, name, email, school, graduation year) with Edit and Delete, and a table of their job postings ("No postings yet." if none) |
+| `/users/:id` | GET | The user's profile (initials avatar, name, email, school, graduation year; Week 11: current company, job title, city, sector (the typed one for Other), a LinkedIn link and the bio) with Edit and Delete, and a table of their job postings ("No postings yet." if none) |
 | `/users/:id` | POST (form) | Delete the user |
 | `/users/:id/edit` | GET | Edit form filled with the user's data |
-| `/users/:id/edit` | POST (form) | Save changes (only the filled-in fields change) |
+| `/users/:id/edit` | POST (form) | Save changes (only the filled-in fields change; an emptied career field is cleared, Week 11) |
 | `/admin` | GET | Admin only (Week 10): the dashboard: users by role (admins, alumni, students), the number of announcements, job postings and applications, and the sections (Users; Announcements, Job postings and Applications come next) |
 | `/admin/users` | GET, POST (forms) | Admin only (Week 10): every user with name, email, role, alumni and graduation year; a role dropdown with Save, Edit (`/users/:id/edit`) and Delete. A safety rule that blocks a change is shown at the top in plain words, for example "You can't delete your own admin account." |
 | `/admin/mail` | GET, POST (form) | Admin only (Week 11): a test mail form (recipient, the admin's own email by default; subject; message). The result is shown under the form: "Test mail sent to … Open your Mailtrap sandbox to read it.", or a short reason. A notice at the top names any missing mail setting |
+| `/admin/stats` | GET | Admin only (Week 11): totals, the employed share, alumni per graduation year and per sector, top 10 cities and companies, as CSS bars with the numbers as text |
 | `/announcements` | GET | A count line ("5 announcements."), the announcements as cards, newest first (date, title, 2-line preview, Read more), and the "Post an announcement" form; "No announcements yet. Post the first one." when there are none |
 | `/announcements` | POST (form) | Post an announcement, or delete one from its card |
 | `/announcements/:id` | GET | One announcement: title, date and full message, a link back to the list, and Edit and Delete buttons |
@@ -462,11 +533,12 @@ The `POST` rows are form submissions handled by server actions. An unknown or in
 
 | Method | URL | Request body | Success | Errors |
 | --- | --- | --- | --- | --- |
-| GET | `/api/users` | — | `200` array of users | — |
+| GET | `/api/users/export.csv` | The same query as `GET /api/users` (`page` ignored); admin only (Week 11) | `200` CSV file (every matching user) | `400`, `401`, `403` |
+| GET | `/api/users` | Query (all optional): `q`, `role`, `graduationYear`, `city`, `sector`, `sort` (`name` or `year`), `page` (Week 11) | `200` `{ users, total, page, pageSize, pageCount }` (was an array before Week 11; email only for an admin or yourself) | `400` (a wrong parameter) |
 | POST | `/api/users` | `fullName`, `email`, `age` (required), `school` (optional) | `201` new user | `400` invalid data, `409` email already used, `415` unsupported Content-Type |
 | GET | `/api/users/:id` | — | `200` user, with their job postings in a `jobs` array (`[]` if none) | `404` not found |
-| PUT | `/api/users/:id` | `fullName`, `email`, `age`, `school` (all required) | `200` updated user | `400`, `404`, `409`, `415` |
-| PATCH | `/api/users/:id` | Any of `fullName`, `email`, `age`, `school` (at least one) | `200` updated user | `400`, `404`, `409`, `415` |
+| PUT | `/api/users/:id` | `fullName`, `email`, `age`, `school` (all required); optional career fields `currentCompany`, `jobTitle`, `city`, `sector`, `sectorOther`, `linkedinUrl`, `bio` (Week 11; one left out is cleared; `sectorOther` is required for sector `Other` and cleared otherwise) | `200` updated user | `400`, `404`, `409`, `415` |
+| PATCH | `/api/users/:id` | Any of `fullName`, `email`, `age`, `school` and the career fields (at least one; `null` or `""` clears a career field) | `200` updated user | `400`, `404`, `409`, `415` |
 | DELETE | `/api/users/:id` | — | `204` no body | `404` not found, `409` a safety rule: an admin can't delete their own account, and the last admin can't be deleted (Week 10) |
 | PATCH | `/api/users/:id/role` (Week 10, admin only) | `role`: `ADMIN`, `ALUMNI` or `STUDENT` | `200` the user with the new role (never a hash) | `400` missing or unknown role, `401`, `403`, `404`, `409` the last admin can't be demoted, `415` |
 | POST | `/api/register` (Week 10) | `fullName`, `email`, `password` (at least 8 characters), `confirmPassword` (the same), `role` (`ALUMNI` or `STUDENT`), `graduationYear` (required for `ALUMNI`, 1950 to the current year; not allowed for `STUDENT`), `school` (optional) | `201` the new user with `role`, `isAlumni` and `graduationYear`, never the password or its hash; a welcome mail is sent after the answer (Week 11) | `400` the first invalid field (`role: "ADMIN"` too), `409` email already used, `415` unsupported Content-Type |
@@ -518,7 +590,7 @@ The `404` body is built once in `lib/notFound.ts`, and the `500` answer once in 
 
 | URL | Method | What it returns |
 | --- | --- | --- |
-| `/api/health` | GET | `{ "status": "ok" }` |
+| `/api/health` | GET | `{ "status": "ok" }` (`200`) after a simple database check, or `{ "status": "error", ... }` (`503`) when the database doesn't answer. Public, no data, not rate limited; Docker's and Coolify's health check |
 | `/api/swagger` | GET | Swagger UI page |
 | `/api/swagger/openapi.json` | GET | The OpenAPI spec as JSON |
 | `/hello` | GET | `Hello, World!` (plain text) |
@@ -609,7 +681,7 @@ Every user has one role, stored in `users.role`:
 | --- | --- | --- |
 | Register | `/register` (Alumni or Student only; `ADMIN` can't be chosen). You are logged in straight away | `POST /api/register` |
 | Log in | `/login` (back to `?next=<path>` afterwards, relative paths only) | `POST /api/login` |
-| Log out | The "Log out" button in the header (a POST form) | `POST /api/logout` |
+| Log out | "Log out" in the header's account menu, or the button on `/me` (a POST form) | `POST /api/logout` |
 | Who am I | The header shows your name and role | `GET /api/me` |
 | Forgot password (Week 11) | `/forgot-password` ("Forgot your password?" on `/login`) | `POST /api/forgot-password` |
 | Reset password (Week 11) | `/reset-password?token=...` (the link in the mail) | `POST /api/reset-password` |
@@ -635,7 +707,7 @@ Every user has one role, stored in `users.role`:
 - **No password:** an account made with Google has `passwordHash` empty. Password login answers the same "Email or password is wrong." (`401`); Forgot password can set a password.
 - **Roles:** a new account gets `STUDENT` or `ALUMNI` like register; an admin can change it on `/admin/users`.
 - **Never logged or shown:** the code, the tokens, the state and the client secret. `/login/google` is left out of Next's development request log, `withLogger` logs only the path, and `lib/redact.ts` replaces `code=`, `state=` and token values and the secret.
-- **Limitations:** no rate limiting of Google logins (as for password login). The Google app is in **testing mode** for the course: only the Google accounts added as test users can log in, and Google shows an "unverified app" notice.
+- **Limitations:** the Google start is rate limited in memory (10 per IP in 15 minutes, see ddd.md Rate limiting). The Google app is in **testing mode** for the course: only the Google accounts added as test users can log in, and Google shows an "unverified app" notice.
 
 ### Set up Login with Google
 
@@ -656,7 +728,8 @@ Every page, form and API endpoint has exactly one rule, in **one rules map, `lib
 | Rule | Pages and forms | API |
 | --- | --- | --- |
 | **public** | `/`, `/about`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/login/google` and its callback (Week 11), `/announcements`, `/announcements/:id`, the 404, 403 and 500 pages, Log out | `POST /api/login`, `/api/register`, `/api/logout`, `/api/forgot-password`, `/api/reset-password` (Week 11); `GET /api/announcements(/:id)`; Swagger; `/api/health`, `/hello`, `/sum` (no data) |
-| **logged in** | `/users`, `/users/:id`, `/jobs` and Apply, `/me` and its forms, `/me/applications` and Withdraw (always your own data) | `GET /api/me`, `/api/users`, `/api/users/:id`, `/api/users/:id/jobs`; `POST /api/jobs/:id/applications` (as yourself, status `applied`) |
+| **logged in** | `/users`, `/users/:id`, `/jobs`, `/me` and its forms (always your own data) | `GET /api/me`, `/api/users`, `/api/users/:id`, `/api/users/:id/jobs` |
+| **student or alumni** (Week 11; admins get the 403 page or `403`: admins don't apply for jobs) | Apply on `/jobs`, `/me/applications` and Withdraw (always your own data) | `POST /api/jobs/:id/applications` (as yourself, status `applied`) |
 | **owner or admin** | `/users/:id/edit` and its form; Delete a user | `PUT`/`PATCH`/`DELETE /api/users/:id`; `GET /api/users/:id/applications`; `GET /api/jobs/:id/applications` and `PATCH /api/applications/:id` (the posting's owner, never the applicant) |
 | **admin only** | `/admin` and its sections and forms (`/admin/mail` too, Week 11); "Add a user"; "Post an announcement", `/announcements/:id/edit` and Delete an announcement | `POST /api/mail/test`, `POST /api/users`, `PATCH /api/users/:id/role`, `POST /api/users/:id/jobs`, `PATCH`/`DELETE /api/jobs/:id`, `DELETE /api/applications/:id`, `POST /api/announcements`, `PUT`/`PATCH`/`DELETE /api/announcements/:id` |
 
@@ -666,22 +739,53 @@ Every page, form and API endpoint has exactly one rule, in **one rules map, `lib
 
 ### Navigation, user pages and admin panel
 
-- **Navigation by role:** the header's menu comes from one list, `lib/navigation.ts`, and shows an item only if `can()` from `lib/access.ts` allows its page. Logged out: Home, About, Announcements, Log in, Register. `STUDENT` and `ALUMNI`: Home, About, Announcements, Users, Jobs, My profile, My applications, and your name with a role label and Log out. `ADMIN`: the same plus Admin. The current page is marked with `aria-current="page"`.
-- **Your pages** (always the session user, never an id from the URL or a form): `/me` shows your details, an edit form for full name, school and graduation year (not email or role), and Change password. `/me/applications` lists your applications with Withdraw. `/jobs` lists every posting with Apply, or "Applied" once you applied (a second application is refused).
-- **Admin panel** (admin only, "Admin" in the menu): `/admin` (users by role and the counts), `/admin/users` (change a role, edit, delete), `/admin/announcements` (post, edit, delete), `/admin/jobs` (create for a chosen owner, edit, delete) and `/admin/applications` (change the status to applied, reviewed, hired or rejected, or delete) and `/admin/mail` (send a test mail, Week 11). Safety rules in the model: an admin can't delete their own account, and the last admin can't be demoted or deleted.
+- **Navigation by role:** the header comes from one list, `lib/navigation.ts`, and shows an item only if `can()` from `lib/access.ts` allows its page. Logged out: Home, About, Announcements, Log in, Register. `STUDENT` and `ALUMNI`: Home, About, Announcements, Users, Jobs, and **your name as a dropdown** (Week 11) with My profile, My applications and Log out. `ADMIN`: the same plus Admin, but the dropdown is only My profile and Log out (admins don't apply for jobs, so no My applications, and no Apply button on `/jobs`). The dropdown opens with one click or Enter, closes with Escape, a click outside or choosing an item, works without JavaScript, and on a phone opens inside the header. Your role badge (Student, Alumni or Admin) and a Log out button are on `/me`. The current page is marked with `aria-current="page"`.
+- **Your pages** (always the session user, never an id from the URL or a form): `/me` shows your details, an edit form for full name, school, graduation year and the career info (not email or role), and Change password. `/me/applications` lists your applications with Withdraw. `/jobs` lists every posting with Apply, or "Applied" once you applied (a second application is refused); Apply and My applications are for students and alumni only, an admin sees the list without them and manages applications on `/admin/applications`.
+- **Admin panel** (admin only, "Admin" in the menu): `/admin` (users by role and the counts), `/admin/stats` (statistics, Week 11), `/admin/users` (change a role, edit, delete), `/admin/announcements` (post, edit, delete), `/admin/jobs` (create for a chosen owner, edit, delete) and `/admin/applications` (change the status to applied, reviewed, hired or rejected, or delete) and `/admin/mail` (send a test mail, Week 11). Safety rules in the model: an admin can't delete their own account, and the last admin can't be demoted or deleted.
+
+### Alumni Directory (Week 11)
+
+`/users` is the directory, for every logged-in user (the access rules are unchanged).
+
+- **Search and filters:** `q` matches part of the name or the current company (case ignored); `role`, `graduationYear`, `city` and `sector` must match exactly (city with case ignored), and every filter given must match. The year, city and sector dropdowns list only values that are saved, so no option is empty.
+- **Sort and pages:** `sort=name` (default, A–Z with Turkish letter order) or `sort=year` (newest first, people with no year last); 10 per page with `page`. A page after the last shows the last one.
+- **In the URL:** the filter form is a plain GET form (it works without JavaScript), so a link like `/users?role=ALUMNI&city=Istanbul&sort=year` can be shared. The page ignores a wrong value; `GET /api/users` answers `400` with the first one.
+- **Count, Clear filters, empty state:** "13 users found, showing 1–10", a Clear filters link when any filter is set, and "No one matches these filters." when nothing does.
+- **Built with Prisma only** (`UserModel.searchDirectory` and `directoryOptions`, no raw SQL). The migration `20261208160000_full_name_turkish_collation` gives `users.fullName` the Turkish ICU collation, so names sort C, Ç, D … S, Ş, T (the Alpine database image otherwise sorts by bytes, putting Ç and Ş after Z).
+- **Email privacy:** a user's email is shown only to an admin and to the user themselves, on `/users` ("Hidden" otherwise), on `/users/:id` (no Email line) and in `GET /api/users` and `GET /api/users/:id` (no `email` key). `/me`, `GET /api/me` and the admin panel are unchanged.
+- **Phone:** the filters stack in one column and the table scrolls sideways.
+- Rules and details: [ddd.md](ddd.md), "Alumni directory" and "Email privacy".
+
+### Admin statistics and CSV export (Week 11)
+
+- **`/admin/stats`** (admin only; "Statistics" in the `/admin` sections): totals (users, alumni, students, admins), the **employed** share (alumni with a current company, as a number and a percent), and bar lists for **alumni per graduation year**, **alumni per sector** (a typed sector counts under "Other"), and the **top 10 cities** and **top 10 companies**. The numbers come from Prisma `count` and `groupBy` (`UserModel.stats`, no raw SQL). The bars are plain CSS in the brand colours (navy on pale); each one has its label, number and percent as text, and the bar itself is hidden from screen readers.
+- **CSV export** (admin only): **Download CSV** on `/users` exports **every** user matching the current search, filters and sort (not just the page you see), through `GET /api/users/export.csv`, which takes the same query. Columns: name, email, role, graduation year, company, job title, city, sector. UTF-8 with a BOM, so Excel shows ç, ğ, ı, ö, ş, ü. A cell starting with `=`, `+`, `-` or `@` (or a tab or carriage return) gets a leading `'`, so a spreadsheet never runs it as a formula. Only these columns are read from the database: never password hashes, Google ids or session data.
+- **Access:** both are admin only (`lib/access.ts`); for anyone else the page is the 403 page and the endpoint answers `401`/`403`. The Download CSV button is hidden for everyone but admins.
+- Rules and details: [ddd.md](ddd.md), "Statistics" and "CSV export".
+
+### Demo accounts
+
+The seed (`npx prisma db seed`) creates one account per role. They all use the **demo-only** password `homecoming-demo`: development only, never on a hosted database.
+
+| Email | Role | What to try |
+| --- | --- | --- |
+| `admin@homecoming.test` | `ADMIN` | `/admin` and every admin page; edit anyone's career info on `/users/:id/edit` |
+| `alumni@homecoming.test` | `ALUMNI` | A graduate (2020) with career info: `/me` to edit it, `/users/22` to see it, `/jobs` to apply |
+| `student@homecoming.test` | `STUDENT` | A student with no career info: `/me`, `/jobs`, `/me/applications` |
+
+`.test` is a domain reserved for testing, so these can't be anyone's real address. Running the seed again resets them (and deletes every other account).
 
 ### Try it
 
 1. **As a seeded user:** the seed's users are `ALUMNI` or `STUDENT`, and all share the **demo-only** password `homecoming-demo` (development only, never for a real account or a hosted database). `/users` and `/api/users` need a login, so take a first email from the database: `docker compose exec db psql -U alumni -d alumni -c "SELECT email, role FROM users ORDER BY id LIMIT 5;"`. Log in on `/login`; after that, `/users` and `GET /api/users` list everyone else's email.
-2. **As an admin:** the seed makes no admin. Register your own account on `/register`, then run `npm run make-admin -- <your email>` and reload: the header shows **Admin**. More admins can be made on `/admin/users`.
+2. **As an admin:** log in as `admin@homecoming.test` (Demo accounts), or register your own account on `/register`, then run `npm run make-admin -- <your email>` and reload: the header shows **Admin**. More admins can be made on `/admin/users`.
 3. **Resetting:** running the seed again (`npx prisma db seed`) deletes every account and session, your own admin too, so register and run `make-admin` again afterwards.
 
 ### Security notes and limitations
 
-- **No rate limiting:** login attempts are not limited, so passwords can be guessed without a slowdown.
+- **Rate limiting (Week 11):** 5 failed logins per IP and email in 15 minutes block that pair for 15 minutes; forgot password, register and the Google start are limited too (see [ddd.md](ddd.md), Rate limiting). **In memory:** the counts reset when the server restarts, and a client can fake its IP without a trusted proxy.
 - **No CSRF tokens:** forms and the API rely on the `SameSite=Lax` session cookie (and the Origin check Next.js does for server actions); there is no separate CSRF token.
-- **No rate limiting of forgot-password (Week 11):** a reset link can be asked for any number of times; each request makes a new token and sends a new mail.
-- **Login with Google (Week 11):** no rate limiting either, and the Google app is in testing mode for the course (only its listed test users can log in).
+- **Login with Google (Week 11):** the Google app is in testing mode for the course (only its listed test users can log in).
 - **No email verification:** anyone can register with any email address. A forgotten password can be reset since Week 11.
 - **Hiding is only looks:** a menu item or button you may not use is hidden, but the guard on the page, form or endpoint is the real check.
 
@@ -691,28 +795,47 @@ Every page, form and API endpoint has exactly one rule, in **one rules map, `lib
 
 How login and access work: see [Authentication and Authorization](#authentication-and-authorization).
 
-The [Brand kit](BRAND.md) sets the look of **Homecoming** (Week 9): the name and promise, the colours, fonts, shapes, voice, wordmark and motion. The [Design rules](DESIGN.md) say how the pages use it: three references (layout, table, empty state), the CSS variables for `:root`, and the rules for the layout, the stylesheet and the components (one card, one button hover, one standalone link, one table, one form width, one empty state). Motion is subtle: the page content fades in, cards and table rows enter one after another, cards lift 2px on hover, link underlines slide in, buttons change colour and shrink slightly when pressed, and the homepage numbers count up once; people with `prefers-reduced-motion: reduce` get no movement. In the website forms, errors are shown in plain words ("Full name is required."); the JSON API keeps its own messages.
+The [Brand kit](BRAND.md) sets the look of **Homecoming**: the name and promise, the colours (with their contrast ratios), fonts, shapes, voice, wordmark and motion. Since Week 11 the look is **"bright editorial"**: an airy, mostly flat page in `#F9F8F6` with a faint grain, white cards with thin borders instead of shadows, navy (`#13426F`) Source Serif 4 headlines at weight 400, Inter for everything else, one blue accent (`#0254A5`) for links, the current item and focus rings, a radius of 12 (pills for the sign-up button and tags), a floating frosted header and a dense navy footer. The homepage has a centred hero, two-column feature sections with large pale (or navy) rounded cards, and a FAQ with divider rows.
 
-### Before and after
+The [Design rules](DESIGN.md) say how the pages use it: three references (layout, table, empty state), the CSS variables for `:root`, and the rules for the layout, the stylesheet and the components (one card, one button family with one hover, one standalone link, one table, one form width, one empty state). Motion is subtle: the page content fades in, cards and table rows enter one after another, cards lift 2px on hover, link underlines slide in, buttons change colour and shrink slightly when pressed, and the homepage numbers count up once; people with `prefers-reduced-motion: reduce` get no movement. In the website forms, errors are shown in plain words ("Full name is required."); the JSON API keeps its own messages.
 
-Screenshots (1440 px wide, full page) are in [docs/design/](docs/design/).
+### Screenshots
 
-| Before | After |
+Taken with reduced motion (so the final state shows), 1440 px wide, full page; three at phone width (390 px). The user lists are cropped to the top rows. The logged-in pages were retaken in Week 11 for the new header, as the demo alumni (other people's emails show as "Hidden") or the demo admin; every email in them is a made-up `@example.com` or `.test` address. They are in [docs/design/](docs/design/).
+
+| Homepage | Homepage, phone |
 | --- | --- |
-| ![The /users page before the redesign](docs/design/before-users.png) | ![The /users page after the redesign](docs/design/after-users.png) |
-| `/users` | `/users` |
-| ![A user's page before the redesign](docs/design/before-user.png) | ![A user's profile after the redesign](docs/design/after-user.png) |
-| `/users/1` | `/users/1` |
+| ![The homepage](docs/design/after-home.png) | ![The homepage at phone width](docs/design/after-home-phone.png) |
 
-New pages, after:
-
-| Homepage | Announcements | One announcement |
+| Announcements | One announcement | Jobs |
 | --- | --- | --- |
-| ![The new homepage](docs/design/after-home.png) | ![The new announcements list](docs/design/after-announcements.png) | ![The new announcement page](docs/design/after-announcement.png) |
+| ![The announcements list](docs/design/after-announcements.png) | ![One announcement](docs/design/after-announcement.png) | ![The jobs page](docs/design/after-jobs.png) |
+
+| Users | A user | Users, phone |
+| --- | --- | --- |
+| ![The users table](docs/design/after-users.png) | ![A user's profile](docs/design/after-user.png) | ![The users page at phone width](docs/design/after-users-phone.png) |
+
+| Log in | Register |
+| --- | --- |
+| ![The login page](docs/design/after-login.png) | ![The register page](docs/design/after-register.png) |
+
+| Admin dashboard | Admin: users |
+| --- | --- |
+| ![The admin dashboard](docs/design/after-admin.png) | ![The admin users page](docs/design/after-admin-users.png) |
+
+| Admin: statistics (Week 11) | My profile (Week 11: role badge and Log out) |
+| --- | --- |
+| ![The admin statistics page: totals, the employed share and bar lists](docs/design/after-admin-stats.png) | ![My profile with the role badge and a Log out button](docs/design/after-me.png) |
+
+| Header account menu, open (Week 11) | Header account menu, phone |
+| --- | --- |
+| ![The header with the user's name menu open: My profile, My applications, Log out](docs/design/after-header-menu.png) | ![The account menu opening inside the header at phone width](docs/design/after-header-menu-phone.png) |
 
 | 404 page | 500 page |
 | --- | --- |
 | ![The 404 page](docs/design/after-404.png) | ![The 500 page](docs/design/after-500.png) |
+
+Before Week 9, for history: [`/users`](docs/design/before-users.png) and [`/users/1`](docs/design/before-user.png).
 
 ---
 
@@ -721,8 +844,7 @@ New pages, after:
 - **The database must be running.** Users and announcements are stored in PostgreSQL, so the `db` container must be up and the migrations applied (see the Database section). Without it, the pages show the 500 page (the homepage still shows, without its numbers) and the API answers `500` `{ "error": "Internal server error" }`; both work again as soon as the database is back. Running the seed deletes all users, announcements, job postings and applications and inserts fake data.
 - **A refused form without JavaScript shows the 404 page.** When the access guard refuses a form sent by a browser without JavaScript, Next.js renders its "not found" page instead of the 403 page. With JavaScript it is the 403 page. Either way nothing is changed.
 - **An expired cookie redirects with `307`.** Without a cookie, a protected page answers `303` to `/login` (from `proxy.ts`); with a cookie that no longer works, the page itself redirects, and Next.js uses `307` there.
-- **No rate limiting.** Nothing limits how many login attempts can be made, so passwords can be guessed without a slowdown.
-- **No rate limiting of forgot-password.** A reset link can be asked for any number of times, so someone could fill an inbox with reset mails.
+- **Rate limits are in memory (Week 11).** Login, forgot password, register and the Google start are limited (see [ddd.md](ddd.md), Rate limiting), but the counts reset when the server restarts, aren't shared between servers, and read the client's IP from the **last** `X-Forwarded-For` header.
 - **No email verification.** Anyone can register with any email address, including one that isn't theirs (a password reset exists since Week 11).
 - **Old reset tokens stay in the table.** Used and expired rows of `password_resets` are kept until the seed (or a later clean-up job) removes them; they can't be used again.
 - **Old sessions are deleted only when used.** An expired session's row is removed the next time its cookie is sent; rows of browsers that never come back stay until the seed (or a later clean-up job) removes them.
@@ -741,7 +863,7 @@ New pages, after:
 
 ### Prerequisites
 
-- Node.js 20.19+, 22.12+ or 24+ (Prisma 7 needs at least these versions; developed with Node.js 24)
+- Node.js 24 (developed with it); 22.18+ also works. Prisma 7 needs 20.19+, but the seed and `make-admin` run `.mts` files directly, which needs Node 22.18+
 - npm
 
 The app needs the PostgreSQL database: Docker Desktop must be running, and a `.env` file is needed (`cp .env.example .env`). The **Database** section below has the full steps from zero (start `db`, run the migrations and the seed).
@@ -796,11 +918,15 @@ cp .env.example .env
 | `MAILTRAP_API_TOKEN` (Week 11) | The Mailtrap API token; secret, never logged. Optional: without it, mail isn't set up | `your_mailtrap_api_token` (placeholder) |
 | `MAILTRAP_INBOX_ID` (Week 11) | The id of your Mailtrap sandbox (digits) | `your_sandbox_id` (placeholder) |
 | `MAIL_FROM` (Week 11) | The sender address of the mails | `homecoming@example.com` |
-| `APP_URL` (Week 11) | The site's address, for the link in the mails and Google's redirect address | `http://localhost:3000` |
+| `APP_URL` (Week 11) | The site's address, for the link in the mails, Google's redirect address and redirects. Week 12: cookies are `secure` only when it starts with `https://` | `http://localhost:3000` |
 | `GOOGLE_CLIENT_ID` (Week 11) | The Google OAuth client id. Optional: without it, Login with Google isn't set up | `your_google_client_id` (placeholder) |
 | `GOOGLE_CLIENT_SECRET` (Week 11) | The Google OAuth client secret; never logged | `your_google_client_secret` (placeholder) |
+| `ADMIN_EMAIL` (Week 12) | Optional. A Google login with this **verified** email gets `ADMIN`; at container start the account with this email is promoted only if it has signed in with Google. Password registration never makes an admin | `admin@example.com` (placeholder) |
+| `SEED_DEMO` (Week 12) | Optional. `true`: at container start, the demo seed runs, but **only if the users table is empty** | empty |
+| `DEMO_PASSWORD` (Week 12) | Production seed only: the password of the demo accounts `alumni@` and `student@homecoming.test` (at least 12 characters). Not set: no demo accounts, and the fake users get random passwords. Local development ignores it and keeps `homecoming-demo` | placeholder |
+| `PORT` (Week 12) | The port the app listens on inside the container | `3000` |
 
-- Inside Docker, `docker-compose.yml` builds the web container's own `DATABASE_URL` (host `db`) from the three `POSTGRES_*` values; it doesn't use the one in `.env`. The four mail settings and the two Google settings are passed through from `.env` to the `web` service (empty when not set). See Set up mail.
+- Inside Docker, `docker-compose.yml` builds the web container's own `DATABASE_URL` (host `db`) from the three `POSTGRES_*` values; it doesn't use the one in `.env`. The four mail settings, the two Google settings, `ADMIN_EMAIL`, `SEED_DEMO` and `DEMO_PASSWORD` are passed through from `.env` to the `web` service (empty when not set). See Set up mail.
 - **`.env` is git-ignored and must never be committed.** It is your real, local file.
 - **`.env.example` is the committed template.** It contains only development values and no real secrets. When a new variable is needed, add it there with a comment.
 - `docker-compose.yml` has **no default user or password**, so no password is in it. If `POSTGRES_USER` or `POSTGRES_PASSWORD` is missing, Docker Compose stops with a message such as `Set POSTGRES_PASSWORD in .env (copy .env.example to .env)`. Only `POSTGRES_DB` has a default (`alumni`).
@@ -813,13 +939,13 @@ With Docker Desktop running, build and start the app in a container:
 docker compose up --build
 ```
 
-Then open http://localhost:3000 (the same URLs as above work). The `web` container doesn't run the migrations: on a new, empty `postgres_data` volume, run them first from your computer (steps 3 and 4 of **Run the project from zero** below), otherwise the API answers `500`. The request log is in `docker compose logs web`. To stop and remove the container:
+Then open http://localhost:3000 (the same URLs as above work). Since Week 12 the `web` container applies the migrations itself when it starts (`prisma migrate deploy`, never a reset), so a new, empty `postgres_data` volume works too; add `SEED_DEMO=true` to `.env` to fill an **empty** database with the demo data. The request log is in `docker compose logs web`. To stop and remove the container:
 
 ```bash
 docker compose down
 ```
 
-The image is a multi-stage build on `node:24-alpine` that runs the Next.js standalone server as the non-root `node` user (see `Dockerfile` and `docker-compose.yml`).
+The image is the same one Coolify builds (see Deploy with Coolify): a multi-stage build on `node:24-alpine` that runs the Next.js standalone server as the non-root `node` user (see `Dockerfile` and `docker-compose.yml`). `docker compose ps` shows `web` as `healthy` once `/api/health` answers.
 
 #### The database service (`db`)
 
@@ -889,7 +1015,7 @@ The app's own users and announcements are stored in this database too, so they s
 
 A migration is a versioned SQL file that changes the database structure (for example, creates a table), so every copy of the database can be brought to the same structure step by step.
 
-The tables are defined in `prisma/schema.prisma`, and Prisma Migrate turns them into SQL in `prisma/migrations/`. The first migration, `init`, creates the `users` and `announcements` tables; the second, `add_job_postings_applications` (Week 6), adds `job_postings` and `applications`; the third, `add_user_roles_and_passwords` (Week 10), adds the `Role` enum, `users.role` and `users.passwordHash`, makes `users.age` optional, and gives the existing users a role (user 1 `ADMIN`, the others `ALUMNI` or `STUDENT`) and the hash of the demo-only password `homecoming-demo`; the fourth, `add_sessions` (Week 10), adds the `sessions` table for login; the fifth, `add_password_resets` (Week 11), adds the `password_resets` table. Prisma runs on your computer, so it needs `DATABASE_URL` in `.env` (see Environment Variables).
+The tables are defined in `prisma/schema.prisma`, and Prisma Migrate turns them into SQL in `prisma/migrations/`. The first migration, `init`, creates the `users` and `announcements` tables; the second, `add_job_postings_applications` (Week 6), adds `job_postings` and `applications`; the third, `add_user_roles_and_passwords` (Week 10), adds the `Role` enum, `users.role` and `users.passwordHash`, makes `users.age` optional, and gives the existing users a role (user 1 `ADMIN`, the others `ALUMNI` or `STUDENT`) and the hash of the demo-only password `homecoming-demo`; the fourth, `add_sessions` (Week 10), adds the `sessions` table for login; the fifth, `add_password_resets` (Week 11), adds the `password_resets` table; the sixth, `add_google_login` (Week 11), adds `users.googleId` and makes `passwordHash` optional; the seventh, `add_career_info` (Week 11), adds the six optional career columns to `users`; the eighth, `add_sector_other` (Week 11), adds `users.sectorOther`; the ninth, `full_name_turkish_collation` (Week 11), sorts `users.fullName` with Turkish rules (the `tr-x-icu` collation). Prisma runs on your computer, so it needs `DATABASE_URL` in `.env` (see Environment Variables).
 
 ```bash
 docker compose up -d db        # start only the database
@@ -902,6 +1028,29 @@ On a fresh database (for example after `docker compose down -v`), `npx prisma mi
 **The app uses the database:** the models read and write it through the Prisma Client (`@prisma/client` with the PostgreSQL adapter `@prisma/adapter-pg`). The client is generated into `generated/prisma/` (git-ignored); `npm run dev` and `npm run build` generate it first (`predev` and `prebuild` scripts).
 
 ---
+
+## 🚢 Deploy with Coolify (Week 12)
+
+Coolify builds the `Dockerfile`, runs it behind its Traefik proxy, and runs PostgreSQL in its own container. Details: [ddd.md](ddd.md), Deployment.
+
+1. **Database:** in Coolify, add a PostgreSQL resource (17) in the same project. Copy its **internal** connection URL (`postgresql://...@<container>:5432/...`).
+2. **App:** add the Git repository as an application with the **Dockerfile** build pack. **Port: `3000`** (Ports Exposes). Add your domain; Traefik gives it HTTPS.
+3. **Health check:** path **`/api/health`**, port `3000` (the image also has its own `HEALTHCHECK`). It answers `200 {"status":"ok"}` once the app runs and the database answers.
+4. **Environment variables** (Coolify -> Environment Variables; runtime values, not build variables):
+
+| Name | Value | Needed |
+| --- | --- | --- |
+| `DATABASE_URL` | The PostgreSQL resource's internal URL | **Yes** |
+| `APP_URL` | The public address, for example `https://homecoming.example.com` (no trailing slash). With `https://` cookies are `secure`; over plain `http://` on an IP they aren't, so login still works | **Yes** |
+| `ADMIN_EMAIL` | The email of the first admin | Recommended |
+| `SEED_DEMO` | `true` only for a demo server (seeds an **empty** database once). In production the fake users get random passwords and there is **no** `admin@homecoming.test` | Optional |
+| `DEMO_PASSWORD` | With `SEED_DEMO`: the password (at least 12 characters) of the demo accounts `alumni@` and `student@homecoming.test`. Not set: no demo accounts are created. Never `homecoming-demo` | Optional |
+| `MAILTRAP_API_TOKEN`, `MAILTRAP_INBOX_ID`, `MAIL_FROM` | As in Set up mail | Optional |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | As in Set up Login with Google; add `<APP_URL>/login/google/callback` as a redirect URI in Google | Optional |
+
+`PORT` (`3000`), `HOSTNAME` (`0.0.0.0`) and `NODE_ENV` (`production`) are already set in the image. Every start applies the migrations first (`prisma migrate deploy`); if that fails the app doesn't start, and Coolify's log says why. The start log shows what `SEED_DEMO` and `ADMIN_EMAIL` did, with user ids only, never a password or an email.
+
+**The first admin:** set `ADMIN_EMAIL`, then log in with Google with that address: Google has verified it, so the account becomes an `ADMIN` (new, existing or linked). At start the container also promotes the user with that email, but **only if the account has signed in with Google** (`googleId` set) or is already an admin. A password-only account is never promoted, because anybody could have registered that email; its log line says so. `npm run make-admin` still works from a computer that reaches the database.
 
 ## 🗄️ Database
 
@@ -935,20 +1084,20 @@ docker compose ps db
 npx prisma migrate deploy
 ```
 
-**4. Run the seed.** First generate the Prisma Client (it is git-ignored, so a fresh clone doesn't have it). Then fill the tables with fake development data: the seed empties all six tables (so everyone is logged out and every reset link stops working) and inserts 20 fake users (`ALUMNI` or `STUDENT`, no `ADMIN`; all with the **demo-only** password `homecoming-demo`, never for real accounts), 5 fake announcements, 2 or 3 job postings for each of the first 10 users (25 in total), and 30 applications between random users and postings (never the same pair twice), made with Faker using a fixed seed, so every run gives the same rows. Running it again never adds duplicates. It refuses to run when `NODE_ENV` is `production`. **The seed is for development only:** it deletes everything and inserts fake people with the demo-only password, and it creates **no admin** (see step 6). See [ddd.md](ddd.md).
+**4. Run the seed.** First generate the Prisma Client (it is git-ignored, so a fresh clone doesn't have it). Then fill the tables with fake development data: the seed empties all six tables (so everyone is logged out and every reset link stops working) and inserts 40 fake users (`ALUMNI` or `STUDENT`, graduates with career info, a few with sector "Other" and their own sector; all with the **demo-only** password `homecoming-demo`, never for real accounts), the 3 demo accounts (see Demo accounts), 5 fake announcements, 2 or 3 job postings for each of the first 10 users (25 in total), and 30 applications between random users and postings (never the same pair twice), made with Faker using a fixed seed, so every run gives the same rows. Running it again never adds duplicates. It refuses to run when `NODE_ENV` is `production` (Week 12: except the container's `SEED_DEMO` start-up into an empty database, which uses random passwords, `DEMO_PASSWORD` and no demo admin; see Deploy with Coolify). **The seed is for development only:** it deletes everything and inserts fake people with the demo-only password; its only admin is the demo account `admin@homecoming.test` (see Demo accounts and step 6). See [ddd.md](ddd.md).
 
 ```bash
 npx prisma generate
 npx prisma db seed
 ```
 
-**5. Start the app** at http://localhost:3000. The pages and the API read and write the database, so `/users` shows the 20 seeded users and `/announcements` the 5 seeded announcements.
+**5. Start the app** at http://localhost:3000. The pages and the API read and write the database, so `/users` shows the 40 seeded users and the 3 demo accounts and `/announcements` the 5 seeded announcements.
 
 ```bash
 npm run dev
 ```
 
-**6. Make yourself an admin.** The seed creates **no** admin (its users are `ALUMNI` or `STUDENT`). Register your own account on http://localhost:3000/register, then promote it from a terminal:
+**6. Make yourself an admin.** To try things quickly, log in as the demo admin (see Demo accounts). For your own account: register on http://localhost:3000/register, then promote it from a terminal:
 
 ```bash
 npm run make-admin -- you@example.com

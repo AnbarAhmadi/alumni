@@ -3,6 +3,8 @@
 // a hash or a password in what it returns.
 import * as PasswordResetService from "@/services/PasswordResetService";
 import type { TokenProblem } from "@/services/PasswordResetService";
+import { headers } from "next/headers";
+import { consume, ipEmailKey, TOO_MANY } from "@/lib/rateLimit";
 
 export type ResetFormState = {
   errors?: Record<string, string>; // the model's message for each invalid field
@@ -18,8 +20,10 @@ export const TOKEN_MESSAGES: Record<TokenProblem, string> = {
   used: "This reset link was already used. Ask for a new one.",
 };
 
-export function forgot(formData: FormData): ResetFormState {
+// Week 11 (ddd.md Rate limiting): 5 requests for this IP and email in 15 minutes.
+export async function forgot(formData: FormData): Promise<ResetFormState> {
   const email = String(formData.get("email") ?? "");
+  if (consume("forgot", ipEmailKey(await headers(), email)) > 0) return { errors: { email: TOO_MANY }, values: { email } };
   const result = PasswordResetService.requestReset({ email });
   if (result.code === "invalid") return { errors: { email: result.error }, values: { email } };
   return { done: result.message };

@@ -4,12 +4,13 @@
 // Everything typed by a person is HTML-escaped.
 
 const BRAND = {
-  paper: "#F6F4EE",
-  ink: "#162033",
-  action: "#2F5D50",
-  accent: "#D9A441",
-  muted: "#505868", // ink mixed 70% with paper, as --color-muted
-  line: "#DCDBD8", // ink mixed 15% with paper, as --color-line
+  page: "#F9F8F6", // page background
+  surface: "#FFFFFF", // the card
+  text: "#171417", // body text (18.28:1 on white)
+  navy: "#13426F", // the wordmark, headings and the button (white on it 10.31:1)
+  accent: "#0254A5", // links and the card's top bar (7.46:1 on white)
+  muted: "#6B6B6B", // small print (5.33:1 on white)
+  line: "#F0E9E1", // the card border
 };
 const SERIF = "'Source Serif 4', Georgia, 'Times New Roman', serif";
 const SANS = "Inter, Arial, Helvetica, sans-serif";
@@ -48,15 +49,15 @@ export function renderMail({ heading, paragraphs, appUrl, link, note }: MailCont
   const body = paragraphs
     .map(
       (p) =>
-        `<p style="margin:0 0 16px;font-family:${SANS};font-size:16px;line-height:1.5;color:${BRAND.ink};">` +
+        `<p style="margin:0 0 16px;font-family:${SANS};font-size:16px;line-height:1.5;color:${BRAND.text};">` +
         `${escapeHtml(p).replaceAll("\n", "<br>")}</p>`,
     )
     .join("");
 
   // A "bulletproof" button: a link with padding, so it works without images or CSS support.
   const button = link
-    ? `<p style="margin:0 0 24px;"><a href="${escapeHtml(link.href)}" style="display:inline-block;padding:8px 16px;border-radius:8px;` +
-      `background:${BRAND.action};color:${BRAND.paper};font-family:${SANS};font-size:16px;font-weight:600;text-decoration:none;">` +
+    ? `<p style="margin:0 0 24px;"><a href="${escapeHtml(link.href)}" style="display:inline-block;padding:10px 24px;border-radius:999px;` +
+      `background:${BRAND.navy};color:${BRAND.surface};font-family:${SANS};font-size:16px;font-weight:600;text-decoration:none;">` +
       `${escapeHtml(link.label)}</a></p>` +
       `<p style="margin:0 0 16px;font-family:${SANS};font-size:14px;line-height:1.5;color:${BRAND.muted};word-break:break-all;">` +
       `Or copy this address: ${escapeHtml(link.href)}</p>`
@@ -65,18 +66,18 @@ export function renderMail({ heading, paragraphs, appUrl, link, note }: MailCont
   const html = `<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${escapeHtml(heading)}</title></head>
-<body style="margin:0;padding:0;background:${BRAND.paper};">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.paper};">
+<body style="margin:0;padding:0;background:${BRAND.page};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.page};">
 <tr><td align="center" style="padding:40px 16px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
-<tr><td style="padding:0 0 24px;font-family:${SERIF};font-size:28px;font-weight:600;color:${BRAND.ink};">Homecoming</td></tr>
-<tr><td style="padding:24px;border:1px solid ${BRAND.line};border-top:4px solid ${BRAND.accent};border-radius:8px;background:#FFFFFF;">
-<h1 style="margin:0 0 16px;font-family:${SERIF};font-size:20px;font-weight:600;color:${BRAND.ink};">${escapeHtml(heading)}</h1>
+<tr><td style="padding:0 0 24px;font-family:${SERIF};font-size:28px;font-weight:400;letter-spacing:-0.02em;color:${BRAND.navy};">Homecoming</td></tr>
+<tr><td style="padding:24px;border:1px solid ${BRAND.line};border-top:4px solid ${BRAND.accent};border-radius:12px;background:${BRAND.surface};">
+<h1 style="margin:0 0 16px;font-family:${SERIF};font-size:22px;font-weight:400;letter-spacing:-0.02em;color:${BRAND.navy};">${escapeHtml(heading)}</h1>
 ${body}${button}${note ? `<p style="margin:0;font-family:${SANS};font-size:14px;line-height:1.5;color:${BRAND.muted};">${escapeHtml(note)}</p>` : ""}
 </td></tr>
 <tr><td style="padding:24px 0 0;font-family:${SANS};font-size:14px;color:${BRAND.muted};">
 Homecoming · where our graduates are now<br>
-<a href="${escapeHtml(appUrl)}" style="color:${BRAND.action};font-weight:500;">${escapeHtml(appUrl)}</a>
+<a href="${escapeHtml(appUrl)}" style="color:${BRAND.accent};font-weight:500;">${escapeHtml(appUrl)}</a>
 </td></tr>
 </table>
 </td></tr>

@@ -6,6 +6,7 @@
 // handled here: they are checked by their own guards.
 import { NextResponse, type NextRequest } from "next/server";
 import { loginUrl, pageRule } from "@/lib/access";
+import { siteUrl } from "@/lib/site";
 import { SESSION_COOKIE } from "@/lib/sessionCookie";
 
 export function proxy(request: NextRequest) {
@@ -13,7 +14,8 @@ export function proxy(request: NextRequest) {
   if (request.method !== "GET" && request.method !== "HEAD") return NextResponse.next();
   if (pageRule(pathname) === "public" || request.cookies.has(SESSION_COOKIE)) return NextResponse.next();
 
-  return NextResponse.redirect(new URL(loginUrl(pathname + search), request.url), 303);
+  // From APP_URL or the forwarded headers, not request.url (the app's own address behind the proxy).
+  return NextResponse.redirect(siteUrl(loginUrl(pathname + search), request.headers), 303);
 }
 
 export const config = {

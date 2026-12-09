@@ -10,6 +10,8 @@ import { NextResponse } from "next/server";
 import { safeNext } from "@/lib/access";
 import { formDataToObject } from "@/lib/parseBody";
 import { createSession } from "@/lib/session";
+import { clientIp, consume } from "@/lib/rateLimit";
+import { secureCookies, siteUrl } from "@/lib/site";
 import * as GoogleAuthService from "@/services/GoogleAuthService";
 import { welcomeAfterAnswer } from "./welcomeMail";
 
@@ -18,15 +20,20 @@ const NEXT_COOKIE = "homecoming_google_next";
 const PENDING_COOKIE = "homecoming_google_pending";
 
 // Every Google cookie is sent only to /login/google... (the routes and the complete page).
-const cookieOptions = {
-  httpOnly: true,
-  sameSite: "lax" as const, // sent on Google's top-level redirect back to us, not on cross-site posts
-  secure: process.env.NODE_ENV === "production",
-  path: "/login/google",
-};
+// A function, so `secure` is read at runtime: only when APP_URL starts with https:// (lib/site.ts).
+function cookieOptions() {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const, // sent on Google's top-level redirect back to us, not on cross-site posts
+    secure: secureCookies(),
+    path: "/login/google",
+  };
+}
 
+// Behind the proxy request.url is the app's own address (http://0.0.0.0:3000), so the
+// redirect is built from APP_URL or the forwarded headers (lib/site.ts).
 function redirectTo(request: Request, path: string) {
-  return NextResponse.redirect(new URL(path, request.url), 303);
+  return NextResponse.redirect(siteUrl(path, request.headers), 303);
 }
 
 function loginWithProblem(request: Request, problem: GoogleAuthService.GoogleProblem) {
@@ -40,15 +47,17 @@ export function isConfigured(): boolean {
 
 // GET /login/google?next=...: a new state (and the safe `next`, if any) in cookies for 10
 // minutes, then Google.
+// Week 11 (ddd.md Rate limiting): 10 starts per IP in 15 minutes, then /login?google=rateLimited.
 export async function start(request: Request) {
+  if (consume("google", clientIp(request.headers)) > 0) return loginWithProblem(request, "rateLimited");
   const result = GoogleAuthService.start();
   if (result.code === "notConfigured") return loginWithProblem(request, "notConfigured");
 
   const cookieStore = await cookies();
   const maxAge = GoogleAuthService.STATE_MINUTES * 60;
-  cookieStore.set(STATE_COOKIE, result.state, { ...cookieOptions, maxAge });
+  cookieStore.set(STATE_COOKIE, result.state, { ...cookieOptions(), maxAge });
   const next = safeNext(new URL(request.url).searchParams.get("next"));
-  cookieStore.set(NEXT_COOKIE, next ?? "", { ...cookieOptions, maxAge: next ? maxAge : 0 });
+  cookieStore.set(NEXT_COOKIE, next ?? "", { ...cookieOptions(), maxAge: next ? maxAge : 0 });
   return NextResponse.redirect(result.url, 303);
 }
 
@@ -59,8 +68,8 @@ export async function callback(request: Request) {
   const cookieStore = await cookies();
   const cookieState = cookieStore.get(STATE_COOKIE)?.value;
   const next = safeNext(cookieStore.get(NEXT_COOKIE)?.value);
-  cookieStore.set(STATE_COOKIE, "", { ...cookieOptions, maxAge: 0 });
-  cookieStore.set(NEXT_COOKIE, "", { ...cookieOptions, maxAge: 0 });
+  cookieStore.set(STATE_COOKIE, "", { ...cookieOptions(), maxAge: 0 });
+  cookieStore.set(NEXT_COOKIE, "", { ...cookieOptions(), maxAge: 0 });
 
   const result = await GoogleAuthService.finish({
     state: query.get("state"),
@@ -75,7 +84,7 @@ export async function callback(request: Request) {
     return redirectTo(request, next ?? "/");
   }
   cookieStore.set(PENDING_COOKIE, GoogleAuthService.sealPending({ ...result.profile, next }), {
-    ...cookieOptions,
+    ...cookieOptions(),
     maxAge: GoogleAuthService.PENDING_MINUTES * 60,
   });
   return redirectTo(request, "/login/google/complete");
@@ -114,7 +123,7 @@ export async function complete(formData: FormData): Promise<CompleteFormResult> 
 
 // Cancel (or the end of the step): forgets the Google details.
 export async function cancel(): Promise<void> {
-  (await cookies()).set(PENDING_COOKIE, "", { ...cookieOptions, maxAge: 0 });
+  (await cookies()).set(PENDING_COOKIE, "", { ...cookieOptions(), maxAge: 0 });
 }
 
 // The message for /login?google=<problem>, or null for an unknown value (ignored).

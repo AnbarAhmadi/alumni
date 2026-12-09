@@ -4,7 +4,7 @@
 import { AnnouncementModel, type Announcement } from "@/models/Announcement";
 import { ApplicationModel, type Application, type ApplicationWithDetails } from "@/models/Application";
 import { JobPostingModel, type JobPosting, type JobPostingWithOwner } from "@/models/JobPosting";
-import { SAFETY, SafetyError, UserModel, ValidationError, type Actor, type Role, type UserAccount } from "@/models/User";
+import { SAFETY, SafetyError, UserModel, ValidationError, type Actor, type Role, type UserAccount, type UserStats } from "@/models/User";
 import { formDataToObject } from "@/lib/parseBody";
 import * as AnnouncementController from "./AnnouncementController";
 import * as UserController from "./UserController";
@@ -26,6 +26,21 @@ export async function dashboard(): Promise<DashboardCounts> {
     ApplicationModel.count(),
   ]);
   return { roles, users: roles.ADMIN + roles.ALUMNI + roles.STUDENT, announcements, jobPostings, applications };
+}
+
+// /admin/stats (Week 11, ddd.md Statistics): the model's counts with labels for the bars.
+// No year and no sector are listed last as "No year" and "Not set".
+export type StatsView = Omit<UserStats, "byYear" | "bySector"> & {
+  byYear: { label: string; count: number }[];
+  bySector: { label: string; count: number }[];
+};
+export async function stats(): Promise<StatsView> {
+  const data = await UserModel.stats();
+  const labelled = <L,>(rows: { label: L | null; count: number }[], empty: string) => [
+    ...rows.filter((row) => row.label !== null).map((row) => ({ label: String(row.label), count: row.count })),
+    ...rows.filter((row) => row.label === null).map((row) => ({ label: empty, count: row.count })),
+  ];
+  return { ...data, byYear: labelled(data.byYear, "No year"), bySector: labelled(data.bySector, "Not set") };
 }
 
 export async function users(): Promise<UserAccount[]> {

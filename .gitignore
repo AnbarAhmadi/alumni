@@ -20,3 +20,10 @@ postman/
 
 # runtime logs (logs/error.log, written by lib/withLogger.ts)
 logs/
+
+# editor settings (personal, e.g. .vscode/settings.json): not part of the project
+.vscode/
+
+# uploaded files: the app has no uploads yet; if it gets them, they never go into git
+/uploads/
+/public/uploads/

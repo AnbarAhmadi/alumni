@@ -1,9 +1,38 @@
+# Files never copied into the Docker build (ddd.md Deployment). Above all: no secret.
+# Every setting comes from the environment at runtime (Coolify or docker-compose.yml).
+
+# Secrets: every .env file (.env.example is not needed in the image either)
+.env
+.env*
+*.pem
+*.key
+
+# Git, editors, OS files, Claude
+.git
+.gitignore
+.vscode
+.idea
+.claude
+.DS_Store
+
+# Installed and generated: rebuilt inside the image
 node_modules
 generated
 .next
-.git
-.env
-.env*
+tsconfig.tsbuildinfo
+
+# Runtime data and logs
+logs
+*.log
+uploads
+public/uploads
+
+# Docs and screenshots, Postman collections
+docs
+*.md
 postman
 .postman
-README.md
+
+# Docker files themselves
+docker-compose.yml
+.dockerignore

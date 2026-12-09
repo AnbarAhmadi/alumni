@@ -1,10 +1,16 @@
 // API controller: turns HTTP requests into UserModel calls and returns JSON
 // responses with the right status codes. All data access goes through UserModel.
 import { NextResponse } from "next/server";
-import { ConflictError, SafetyError, UserModel, ValidationError, type Actor } from "@/models/User";
+import { ConflictError, SafetyError, UserModel, ValidationError, hideEmail, type Actor } from "@/models/User";
+import { parseDirectoryQuery } from "@/lib/directory";
+import { toCsv } from "@/lib/csv";
+import { ROLE_LABELS } from "@/lib/navigation";
+import { sectorLabel } from "@/lib/career";
+import type { Viewer } from "@/lib/access";
 import { BodyParseError, parseBody } from "@/lib/parseBody";
 import { recordNotFound } from "@/lib/notFound";
 import { welcomeAfterAnswer } from "@/controllers/welcomeMail";
+import { consume, ipEmailKey, tooManyResponse } from "@/lib/rateLimit";
 
 function errorResponse(message: string, status: number, field?: string) {
   return NextResponse.json(field ? { error: message, field } : { error: message }, { status });
@@ -24,17 +30,50 @@ function handleError(err: unknown) {
   throw err;
 }
 
-// GET /api/users → 200
-export async function getAll(_request: Request) {
-  return NextResponse.json(await UserModel.getAll());
+// GET /api/users?q=&role=&graduationYear=&city=&sector=&sort=&page= (Week 11, ddd.md Alumni
+// directory) → 200 { users, total, page, pageSize, pageCount } | 400 (the first wrong value).
+// The email only for an admin or the user themselves (ddd.md Email privacy).
+export async function getAll(request: Request, viewer: Viewer) {
+  const { query, error } = parseDirectoryQuery(new URL(request.url).searchParams, "strict");
+  if (error) return errorResponse(error, 400);
+  return NextResponse.json(await UserModel.searchDirectory(query, viewer));
 }
 
-// GET /api/users/[id] → 200 (the user with a "jobs" array) | 404
-export async function getById(_request: Request, id: string) {
+// GET /api/users/export.csv (Week 11, ddd.md CSV export) → 200 text/csv | 400 (a wrong filter).
+// Admin only (the route's withAuth). Every user matching the filters; `page` is ignored.
+const CSV_HEADER = ["Name", "Email", "Role", "Graduation year", "Company", "Job title", "City", "Sector"];
+export async function exportCsv(request: Request) {
+  const params = new URL(request.url).searchParams;
+  params.delete("page");
+  const { query, error } = parseDirectoryQuery(params, "strict");
+  if (error) return errorResponse(error, 400);
+
+  const rows = (await UserModel.exportDirectory(query)).map((user) => [
+    user.fullName,
+    user.email,
+    ROLE_LABELS[user.role],
+    user.graduationYear,
+    user.currentCompany,
+    user.jobTitle,
+    user.city,
+    sectorLabel(user.sector, user.sectorOther),
+  ]);
+  const day = new Date().toISOString().slice(0, 10);
+  return new Response(toCsv(CSV_HEADER, rows), {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="homecoming-users-${day}.csv"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+// GET /api/users/[id] → 200 (the user with a "jobs" array; the email as above) | 404
+export async function getById(_request: Request, id: string, viewer: Viewer) {
   const user = await UserModel.getByIdWithJobs(toId(id));
   if (!user) return recordNotFound("User", id);
 
-  return NextResponse.json(user);
+  return NextResponse.json(hideEmail(user, viewer));
 }
 
 // POST /api/users → 201 | 400 | 409 | 415
@@ -49,9 +88,13 @@ export async function create(request: Request) {
 
 // POST /api/register (Week 10): the register rules of ddd.md → 201 (the user with role, never the hash)
 // | 400 (the first invalid field) | 409 (the email is taken) | 415
+// | 429 (Week 11, ddd.md Rate limiting: 10 attempts for this IP and email in 15 minutes)
 export async function register(request: Request) {
   try {
-    const user = await UserModel.register(await parseBody(request));
+    const body = await parseBody(request);
+    const wait = consume("register", ipEmailKey(request.headers, body.email));
+    if (wait > 0) return tooManyResponse(wait);
+    const user = await UserModel.register(body);
     welcomeAfterAnswer(user); // Week 11: never changes the answer
     return NextResponse.json(user, { status: 201 });
   } catch (err) {

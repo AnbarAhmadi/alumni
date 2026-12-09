@@ -60,10 +60,10 @@ export default function AdminUserTable({ users, currentUserId, changeRoleAction,
                 <td>{user.isAlumni ? <span className="badge">Alumni</span> : <span className="muted">—</span>}</td>
                 <td>{user.graduationYear ?? <span className="muted">—</span>}</td>
                 <td className="actions">
-                  <Link href={`/users/${user.id}/edit`} className="button">
+                  <Link href={`/users/${user.id}/edit`} className="button compact">
                     Edit<span className="visually-hidden"> {user.fullName}</span>
                   </Link>
-                  <DeleteUserButton action={deleteAction.bind(null, user.id)} name={user.fullName} />
+                  <DeleteUserButton action={deleteAction.bind(null, user.id)} name={user.fullName} compact />
                 </td>
               </tr>
             );

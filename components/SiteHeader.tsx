@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { logoutAction } from "@/app/login/actions";
 import type { Role } from "@/lib/access";
-import { navFor, ROLE_LABELS } from "@/lib/navigation";
+import { accountLinksFor, navFor } from "@/lib/navigation";
+import AccountMenu from "@/components/AccountMenu";
 import NavLinks from "@/components/NavLinks";
 
 type Props = {
@@ -10,9 +10,10 @@ type Props = {
   user?: { id: number; fullName: string; role: Role } | null;
 };
 
-// The site header: the wordmark "Homecoming" (BRAND.md Mark), the menu for this user
-// (lib/navigation.ts, from the access rules; only looks, the guards are the real check),
-// and when logged in the user's name, a role label and a "Log out" button (a POST form).
+// The site header: the wordmark "Homecoming" (BRAND.md Mark), the main bar for this user
+// (lib/navigation.ts, from the access rules; only looks, the guards are the real check), and
+// when logged in the account menu (Week 11): the user's name opens My profile, My
+// applications and Log out. The role badge is on /me, not here.
 export default function SiteHeader({ user }: Props) {
   const viewer = user ? { id: user.id, role: user.role } : null;
   return (
@@ -21,17 +22,8 @@ export default function SiteHeader({ user }: Props) {
         <Link href="/" className="wordmark">Homecoming</Link>
         <nav className="site-nav" aria-label="Main">
           <NavLinks links={navFor(viewer)} />
-          {user && (
-            <span className="site-nav-account">
-              <span className="site-nav-user">
-                {user.fullName} <span className="badge">{ROLE_LABELS[user.role]}</span>
-              </span>
-              <form action={logoutAction}>
-                <button type="submit" className="site-nav-button">Log out</button>
-              </form>
-            </span>
-          )}
         </nav>
+        {user && <AccountMenu name={user.fullName} links={accountLinksFor(viewer)} />}
       </div>
     </header>
   );

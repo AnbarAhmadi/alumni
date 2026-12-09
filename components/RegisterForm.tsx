@@ -174,7 +174,7 @@ export default function RegisterForm({ action, google, cancelAction }: Props) {
 
       {cancelAction ? (
         <div className="button-row">
-          <button type="submit" className="button primary" disabled={pending}>
+          <button type="submit" className="button primary pill" disabled={pending}>
             {pending ? "Creating account…" : "Create account"}
           </button>
           <button type="submit" className="button" formAction={cancelAction} disabled={pending}>
@@ -182,7 +182,7 @@ export default function RegisterForm({ action, google, cancelAction }: Props) {
           </button>
         </div>
       ) : (
-        <button type="submit" className="button primary" disabled={pending}>
+        <button type="submit" className="button primary pill" disabled={pending}>
           {pending ? "Creating account…" : "Create account"}
         </button>
       )}

@@ -6,7 +6,9 @@
 // This file has no server-only imports (no database, no cookies), so client components
 // and proxy.ts can import it too.
 
-export type Rule = "public" | "loggedIn" | "ownerOrAdmin" | "admin";
+// "member" (Week 11): a logged-in Student or Alumni. Admins don't apply for jobs, so they
+// get 403 there; it is the one rule where the admin does NOT pass.
+export type Rule = "public" | "loggedIn" | "member" | "ownerOrAdmin" | "admin";
 export type Role = "ADMIN" | "ALUMNI" | "STUDENT";
 
 // Who is asking: the logged-in user's id and role, or null when logged out.
@@ -29,7 +31,7 @@ export const ACCESS_RULES = {
   "page /users/[id]/edit": "ownerOrAdmin", // owner: the user [id]
   "page /jobs": "loggedIn", // Jobs (Week 10): every posting, with Apply
   "page /me": "loggedIn", // My profile (Week 10): always the session user's own data
-  "page /me/applications": "loggedIn", // My applications: always the session user's own
+  "page /me/applications": "member", // My applications (Student and Alumni only): always the session user's own
   "page /announcements": "public",
   "page /announcements/[id]": "public",
   "page /announcements/[id]/edit": "admin",
@@ -40,6 +42,7 @@ export const ACCESS_RULES = {
   "page /admin/jobs/[id]/edit": "admin",
   "page /admin/applications": "admin",
   "page /admin/mail": "admin", // send a test mail (Week 11)
+  "page /admin/stats": "admin", // statistics (Week 11)
 
   // Forms and buttons (server actions)
   "form login": "public",
@@ -49,10 +52,10 @@ export const ACCESS_RULES = {
   "form resetPassword": "public", // Week 11
   "form completeGoogleProfile": "public", // Week 11: /login/google/complete; the signed Google cookie is the check
   "form cancelGoogleProfile": "public", // Week 11
-  "form applyToJob": "loggedIn", // /jobs: always as the session user, status "applied"
+  "form applyToJob": "member", // Student and Alumni only; /jobs: always as the session user, status "applied"
   "form updateMyProfile": "loggedIn", // /me: the session user only, never an id from the request
   "form changeMyPassword": "loggedIn",
-  "form withdrawApplication": "loggedIn", // /me/applications: deletes only the session user's own
+  "form withdrawApplication": "member", // /me/applications: deletes only the session user's own
   "form createUser": "admin",
   "form updateUser": "ownerOrAdmin", // owner: the user being edited
   "form deleteUser": "ownerOrAdmin", // owner: the user being deleted
@@ -78,6 +81,7 @@ export const ACCESS_RULES = {
   "POST /api/reset-password": "public", // Week 11: the token is the check
   "GET /api/me": "loggedIn",
   "GET /api/users": "loggedIn",
+  "GET /api/users/export.csv": "admin", // CSV export of the directory (Week 11)
   "POST /api/users": "admin",
   "GET /api/users/[id]": "loggedIn",
   "PUT /api/users/[id]": "ownerOrAdmin", // owner: the user [id]
@@ -87,7 +91,7 @@ export const ACCESS_RULES = {
   "GET /api/users/[id]/jobs": "loggedIn",
   "POST /api/users/[id]/jobs": "admin",
   "GET /api/users/[id]/applications": "ownerOrAdmin", // owner: the user [id]
-  "POST /api/jobs/[id]/applications": "loggedIn", // the applicant is always the session user
+  "POST /api/jobs/[id]/applications": "member", // Student and Alumni only; the applicant is always the session user
   "GET /api/jobs/[id]/applications": "ownerOrAdmin", // owner: the user who owns the posting
   "PATCH /api/applications/[id]": "ownerOrAdmin", // change the status; owner: the user who owns the posting
   "DELETE /api/applications/[id]": "admin", // the admin panel (Week 10)
@@ -104,7 +108,7 @@ export const ACCESS_RULES = {
   "GET /api/swagger/openapi.json": "public",
   "GET /login/google": "public", // Week 11: Login with Google, redirects to Google
   "GET /login/google/callback": "public", // Week 11: the state cookie is the check
-  "GET /api/health": "public", // deliberate exceptions: no data
+  "GET /api/health": "public", // Deployment: Docker's and Coolify's health check; a database check, no data, not rate limited
   "GET /hello": "public",
   "GET /hello/[name]": "public",
   "GET /sum/[number1]/[number2]": "public",
@@ -122,6 +126,7 @@ export type Decision =
 export const NOT_LOGGED_IN = "Not logged in.";
 
 const REASONS = {
+  member: "Only students and alumni can do this.",
   admin: "Only an admin can do this.",
   ownerOrAdmin: "Only the owner of this record or an admin can do this.",
 } as const;
@@ -132,6 +137,9 @@ export function decide(key: AccessKey, viewer: Viewer, ownerId?: number | null):
   const rule: Rule = ACCESS_RULES[key];
   if (rule === "public") return { ok: true, status: 200 };
   if (!viewer) return { ok: false, status: 401, error: NOT_LOGGED_IN };
+  if (rule === "member") {
+    return viewer.role === "ADMIN" ? { ok: false, status: 403, error: "Forbidden", reason: REASONS.member } : { ok: true, status: 200 };
+  }
   if (rule === "loggedIn" || viewer.role === "ADMIN") return { ok: true, status: 200 };
   if (rule === "ownerOrAdmin" && ownerId != null && viewer.id === ownerId) return { ok: true, status: 200 };
   return { ok: false, status: 403, error: "Forbidden", reason: REASONS[rule] };
@@ -140,6 +148,12 @@ export function decide(key: AccessKey, viewer: Viewer, ownerId?: number | null):
 // For the views: whether to show a button. Only looks; the guard is the real check.
 export function can(key: AccessKey, viewer: Viewer, ownerId?: number | null): boolean {
   return decide(key, viewer, ownerId).ok;
+}
+
+// Email privacy (Week 11, ddd.md Email privacy): a user's email is shown only to an admin
+// and to the user themselves (on /users, /users/:id and GET /api/users[/:id]).
+export function canSeeEmail(viewer: Viewer, userId: number): boolean {
+  return viewer !== null && (viewer.role === "ADMIN" || viewer.id === userId);
 }
 
 // The rule of a page path, for proxy.ts: "/users/12/edit" -> the rule of "page /users/[id]/edit".

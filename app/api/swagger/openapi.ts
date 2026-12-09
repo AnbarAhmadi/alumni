@@ -49,12 +49,68 @@ const notFoundResponse = (description: string, examples: Record<string, string>)
   },
 });
 
+// Career info (Week 11, ddd.md Career info): optional on every user; left out when empty.
+// In PATCH and PUT, null or "" clears a field; PUT also clears one that is left out.
+const SECTOR_LIST = [
+  "Information Technology", "Banking & Finance", "Consulting", "E-commerce & Retail", "Manufacturing",
+  "Telecommunications", "Healthcare", "Education & Research", "Public Sector", "Non-profit & International Orgs",
+  "Media & Marketing", "Logistics & Supply Chain", "Entrepreneurship", "Other",
+];
+const careerProperties = {
+  currentCompany: { type: "string", maxLength: 100, example: "Anatolia Analytics" },
+  jobTitle: { type: "string", maxLength: 100, example: "Business Analyst" },
+  city: { type: "string", maxLength: 80, example: "Istanbul" },
+  sector: {
+    type: "string", enum: SECTOR_LIST, example: "Information Technology",
+    description: 'One of the list. A value saved before the list changed is still accepted for that user, unchanged. With "Other", send sectorOther.',
+  },
+  sectorOther: {
+    type: "string", maxLength: 60, example: "Aviation",
+    description: 'The person\'s own sector: required when sector is "Other", cleared when sector is anything else.',
+  },
+  linkedinUrl: {
+    type: "string", format: "uri", maxLength: 200, example: "https://www.linkedin.com/in/ayse-yilmaz",
+    description: "An https address on linkedin.com or one of its subdomains.",
+  },
+  bio: { type: "string", maxLength: 500, example: "I work on ERP projects and help teams move to new systems." },
+};
+// The same fields for a request: each may also be null (clears it).
+const careerInput = Object.fromEntries(
+  Object.entries(careerProperties).map(([name, schema]) => [name, { ...schema, nullable: true }]),
+);
+
 const exampleUser = {
   id: 1,
   fullName: "Ayşe Yılmaz",
   email: "ayse.yilmaz@example.com",
   age: 24,
   school: "Istanbul University",
+};
+
+// Alumni directory (Week 11, ddd.md Alumni directory): the query parameters of GET /api/users
+// and the /users page.
+const directoryParams = [
+  { name: "q", in: "query", required: false, description: "Part of the full name or the current company, case ignored (at most 100 characters).", schema: { type: "string", maxLength: 100, example: "ayşe" } },
+  { name: "role", in: "query", required: false, schema: { type: "string", enum: ["ADMIN", "ALUMNI", "STUDENT"] } },
+  { name: "graduationYear", in: "query", required: false, schema: { type: "integer", example: 2020 } },
+  { name: "city", in: "query", required: false, description: "Exact city, case ignored.", schema: { type: "string", example: "Istanbul" } },
+  { name: "sector", in: "query", required: false, description: 'Exact saved sector ("Other" matches every typed sector).', schema: { type: "string", example: "Consulting" } },
+  { name: "sort", in: "query", required: false, description: "name: full name A–Z (default). year: graduation year, newest first (no year last), then name.", schema: { type: "string", enum: ["name", "year"], default: "name" } },
+  { name: "page", in: "query", required: false, description: "From 1; 10 users per page.", schema: { type: "integer", minimum: 1, default: 1 } },
+];
+
+const exampleDirectoryUser = {
+  id: 22,
+  fullName: "Demo Alumni",
+  email: "alumni@homecoming.test" as string | undefined,
+  school: "Istanbul University",
+  currentCompany: "Anatolia Analytics",
+  jobTitle: "Business Analyst",
+  city: "Istanbul",
+  sector: "Information Technology",
+  isAlumni: true,
+  graduationYear: 2020,
+  role: "ALUMNI",
 };
 
 const exampleJobPosting = {
@@ -177,6 +233,7 @@ function withPageErrors<T extends Record<string, Record<string, unknown>>>(paths
 const ACCESS_TEXT: Record<Rule, string> = {
   public: "Access: public.",
   loggedIn: "Access: logged in.",
+  member: "Access: a logged-in Student or Alumni (not an admin).",
   ownerOrAdmin: "Access: the owner of the record, or an admin.",
   admin: "Access: admin only.",
 };
@@ -205,6 +262,7 @@ function withAccess<T extends Record<string, Record<string, unknown>>>(paths: T)
       if (rule === "public") continue;
       operation.security = [{ sessionCookie: [] }];
       operation.responses[401] = notLoggedIn;
+      if (rule === "member") operation.responses[403] = forbiddenResponse("Only students and alumni can do this.");
       if (rule === "admin") operation.responses[403] = forbiddenResponse("Only an admin can do this.");
       if (rule === "ownerOrAdmin") {
         operation.responses[403] = forbiddenResponse("Only the owner of this record or an admin can do this.");
@@ -221,7 +279,7 @@ export const openApiSpec = {
     version: "1.0.0",
     description:
       "Users and announcements are stored in PostgreSQL (through Prisma), so they are kept when the server restarts. " +
-      "For development, `npx prisma db seed` fills the database with 20 fake users and 5 fake announcements.\n\n" +
+      "For development, `npx prisma db seed` fills the database with 40 fake users and 5 fake announcements.\n\n" +
       "Write requests (POST, PUT, PATCH) accept `application/json`, `multipart/form-data` or `application/x-www-form-urlencoded`. " +
       "Any `id` in the body is ignored: ids are generated on create and taken from the URL otherwise. " +
       "An announcement's `createdAt` is always set by the server.\n\n" +
@@ -278,15 +336,63 @@ export const openApiSpec = {
     { name: "Examples", description: "Simple plain-text example routes." },
   ],
   paths: withServerErrors(withAccess(withPageErrors({
+    "/api/users/export.csv": {
+      get: {
+        tags: ["Users"],
+        summary: "Download the directory as CSV",
+        description:
+          "Week 11 (ddd.md CSV export): every user matching the same filters and sort as GET /api/users (page is ignored), " +
+          "with the columns Name, Email, Role, Graduation year, Company, Job title, City, Sector. UTF-8 with a BOM (Excel shows Turkish letters), " +
+          "CRLF line ends, RFC 4180 quoting. A cell starting with = + - @ (or a tab or carriage return) gets a leading apostrophe against CSV injection. " +
+          "Never contains password hashes, Google ids or session data. The /users page links here with its filters (\"Download CSV\", admins only).",
+        parameters: directoryParams.filter((param) => param.name !== "page"),
+        responses: {
+          200: {
+            description: "The CSV file (Content-Disposition: attachment; filename=\"homecoming-users-YYYY-MM-DD.csv\"; Cache-Control: no-store).",
+            content: {
+              "text/csv": {
+                schema: { type: "string" },
+                example:
+                  "Name,Email,Role,Graduation year,Company,Job title,City,Sector\r\n" +
+                  "Demo Alumni,alumni@homecoming.test,Alumni,2020,Anatolia Analytics,Business Analyst,Istanbul,Information Technology\r\n" +
+                  "Ayşe Yılmaz,ayse@example.com,Alumni,2019,\"'=SUM(A1)\",Analyst,İzmir,Other text typed\r\n",
+              },
+            },
+          },
+          400: errorResponse("A query parameter has a wrong value (the first one is named).", {
+            badRole: ['"role" must be one of: ADMIN, ALUMNI, STUDENT.'],
+          }),
+        },
+      },
+    },
     "/api/users": {
       get: {
         tags: ["Users"],
-        summary: "List all users",
+        summary: "Search the alumni directory",
+        description:
+          "Week 11 (ddd.md Alumni directory): the same search, filters, sort and pages as the /users page, done on the server. " +
+          "Every filter given must match; an empty parameter is ignored. 10 users per page; a page after the last gives the last page. " +
+          "Changed in Week 11: the answer is an object with users and the paging numbers (it was a plain array). " +
+          "Email privacy: each user's email is there only for an admin or the user themselves.",
+        parameters: directoryParams,
         responses: {
           200: {
-            description: "Every stored user.",
-            content: json({ type: "array", items: ref("User") }, [exampleUser]),
+            description: "One page of users for the filters, with the total.",
+            content: json(ref("DirectoryPage"), {
+              users: [{ ...exampleDirectoryUser }, { ...exampleDirectoryUser, id: 7, fullName: "Ali Demir", email: undefined, currentCompany: "Trendyol" }],
+              total: 12,
+              page: 1,
+              pageSize: 10,
+              pageCount: 2,
+            }),
           },
+          400: errorResponse("A query parameter has a wrong value (the first one is named).", {
+            badRole: ['"role" must be one of: ADMIN, ALUMNI, STUDENT.'],
+            badYear: ['"graduationYear" must be a whole number.'],
+            badSort: ['"sort" must be "name" or "year".'],
+            badPage: ['"page" must be a whole number from 1.'],
+            longQ: ['"q" must be at most 100 characters.'],
+          }),
         },
       },
       post: {
@@ -418,7 +524,7 @@ export const openApiSpec = {
       get: {
         tags: ["Users"],
         summary: "Get one user, with their job postings",
-        description: "The user and their job postings (oldest first) in a jobs array, loaded together. A user without postings gets jobs: [].",
+        description: "The user and their job postings (oldest first) in a jobs array, loaded together. A user without postings gets jobs: []. Email privacy (Week 11): email only for an admin or the user themselves.",
         responses: {
           200: {
             description: "The user, with a jobs array.",
@@ -430,7 +536,10 @@ export const openApiSpec = {
       put: {
         tags: ["Users"],
         summary: "Replace a user",
-        description: "Every field is required, including school.",
+        description:
+          "Every field is required, including school. The career fields (Week 11) are optional: one left out, null or empty is cleared. " +
+          "Rules: currentCompany and jobTitle at most 100 characters, city at most 80, sector one of the 14 sectors, sectorOther (at most 60) required when sector is \"Other\" and cleared otherwise, " +
+          "linkedinUrl an https://linkedin.com address (at most 200), bio at most 500.",
         requestBody: writeBody("UserReplace", {
           fullName: "Ayşe Yılmaz",
           email: "ayse@example.com",
@@ -454,13 +563,21 @@ export const openApiSpec = {
       patch: {
         tags: ["Users"],
         summary: "Update some fields of a user",
-        description: "Only the fields sent are changed. At least one field is required.",
-        requestBody: writeBody("UserPatch", { age: 25 }),
+        description:
+          "Only the fields sent are changed. At least one field is required. A career field (Week 11) set to null or \"\" is cleared. " +
+          "sector \"Other\" needs sectorOther (sent, or already saved); any other sector clears sectorOther.",
+        requestBody: writeBody("UserPatch", { jobTitle: "Data Analyst", city: "Ankara", linkedinUrl: "https://www.linkedin.com/in/ayse-yilmaz" }),
         responses: {
-          200: { description: "The updated user.", content: json(ref("User"), { ...exampleUser, age: 25 }) },
+          200: {
+            description: "The updated user.",
+            content: json(ref("User"), { ...exampleUser, jobTitle: "Data Analyst", city: "Ankara", linkedinUrl: "https://www.linkedin.com/in/ayse-yilmaz" }),
+          },
           400: errorResponse("The body can't be read, no field was sent, or a field is invalid.", {
-            noFields: ["Send at least one of: fullName, email, age, school."],
+            noFields: ["Send at least one of: fullName, email, age, school, currentCompany, jobTitle, city, sector, sectorOther, linkedinUrl, bio."],
             invalidAge: validationErrors.invalidAge,
+            invalidLinkedin: ['"linkedinUrl" must be an https://linkedin.com address.', "linkedinUrl"],
+            longBio: ['"bio" must be at most 500 characters.', "bio"],
+            otherWithoutText: ['"sectorOther" is required when "sector" is "Other".', "sectorOther"],
           }),
           404: notFound,
           409: emailConflict,
@@ -663,12 +780,14 @@ export const openApiSpec = {
     "/users": {
       get: {
         tags: ["Users (views)"],
-        summary: "List users (HTML)",
+        summary: "Alumni directory (HTML)",
         description:
-          "UserDirectoryController.index -> UserModel.getAllWithStatus -> UserTable. Shows the title with a count line, " +
-          "a table of users (name as a link, email, school, alumni badge, graduation year, Edit and Delete), " +
-          "an \"Add a user\" form, and the empty state \"No users yet. Add the first one.\" when there are none.",
+          "Week 11: UserDirectoryController.index -> UserModel.searchDirectory and directoryOptions -> DirectoryFilters, UserTable, Pagination. " +
+          "A GET filter form (the same parameters as GET /api/users; a wrong value is ignored here), the count for the filters, " +
+          "Clear filters, a table (name, role, graduation year, company, job title, city, email or \"Hidden\", Edit and Delete), " +
+          "Previous/Next pages, an empty state (\"No one matches these filters.\"), and the \"Add a user\" form for admins.",
         parameters: [
+          ...directoryParams,
           {
             name: "created",
             in: "query",
@@ -969,7 +1088,7 @@ export const openApiSpec = {
         summary: "User details (HTML)",
         description:
           "UserDirectoryController.profile -> UserModel.getProfile -> UserDetails and JobPostingTable. Shows the profile " +
-          "(initials avatar, name, alumni badge, email, school, graduation year) with Edit and Delete, and the user's job postings " +
+          "(initials avatar, name, alumni badge, email only for an admin or the user themselves, school, graduation year, career info) with Edit and Delete, and the user's job postings " +
           "as a table (\"No postings yet.\" if there are none).",
         parameters: [
           {
@@ -1234,13 +1353,23 @@ export const openApiSpec = {
     "/api/health": {
       get: {
         tags: ["Health"],
-        summary: "Check that the API is running",
+        summary: "Check that the app and its database are running",
+        description:
+          "For Docker's HEALTHCHECK and Coolify (Deployment): runs a simple database check (SELECT 1, at most 3 seconds). " +
+          "No login, not rate limited, no data. Never cached.",
         responses: {
           200: {
-            description: "The API is running.",
+            description: "The app is running and the database answers.",
             content: json(
-              { type: "object", properties: { status: { type: "string" } } },
+              { type: "object", properties: { status: { type: "string", enum: ["ok"] } } },
               { status: "ok" },
+            ),
+          },
+          503: {
+            description: "The database check failed (the app runs, but can't reach PostgreSQL).",
+            content: json(
+              { type: "object", properties: { status: { type: "string", enum: ["error"] }, error: { type: "string" } } },
+              { status: "error", error: "The database is not reachable." },
             ),
           },
         },
@@ -1367,13 +1496,44 @@ export const openApiSpec = {
       },
       User: {
         type: "object",
-        required: ["id", "fullName", "email"],
+        required: ["id", "fullName"],
         properties: {
           id: { type: "integer", example: 1 },
           fullName: { type: "string", example: "Ayşe Yılmaz" },
-          email: { type: "string", format: "email", example: "ayse.yilmaz@example.com" },
+          email: {
+            type: "string", format: "email", example: "ayse.yilmaz@example.com",
+            description: "Email privacy (Week 11): in GET /api/users and GET /api/users/{id} only for an admin or the user themselves.",
+          },
           age: { type: "integer", minimum: 1, example: 24, description: "Left out for users who registered (register doesn't ask for it)." },
           school: { type: "string", example: "Istanbul University" },
+          ...careerProperties,
+        },
+      },
+      DirectoryUser: {
+        type: "object",
+        description: "A user in the directory (Week 11): the profile and career fields, the alumni status and the role. email only for an admin or the user themselves.",
+        required: ["id", "fullName", "isAlumni", "role"],
+        properties: {
+          id: { type: "integer", example: 22 },
+          fullName: { type: "string", example: "Demo Alumni" },
+          email: { type: "string", format: "email", description: "Only for an admin or the user themselves." },
+          age: { type: "integer", minimum: 1 },
+          school: { type: "string", example: "Istanbul University" },
+          isAlumni: { type: "boolean" },
+          graduationYear: { type: "integer", example: 2020 },
+          role: { type: "string", enum: ["ADMIN", "ALUMNI", "STUDENT"] },
+          ...careerProperties,
+        },
+      },
+      DirectoryPage: {
+        type: "object",
+        required: ["users", "total", "page", "pageSize", "pageCount"],
+        properties: {
+          users: { type: "array", items: { $ref: "#/components/schemas/DirectoryUser" } },
+          total: { type: "integer", description: "How many users match the filters (all pages).", example: 12 },
+          page: { type: "integer", example: 1 },
+          pageSize: { type: "integer", example: 10 },
+          pageCount: { type: "integer", description: "At least 1.", example: 2 },
         },
       },
       RegisterRequest: {
@@ -1402,6 +1562,7 @@ export const openApiSpec = {
           isAlumni: { type: "boolean", description: "true for ALUMNI accounts." },
           graduationYear: { type: "integer", example: 2023, description: "Only for ALUMNI accounts." },
           role: { type: "string", enum: ["ADMIN", "ALUMNI", "STUDENT"] },
+          ...careerProperties,
         },
       },
       UserCreate: {
@@ -1412,6 +1573,7 @@ export const openApiSpec = {
           email: { type: "string", format: "email", description: "Stored in lowercase; must be unique (a duplicate gives 409)." },
           age: { type: "integer", minimum: 1 },
           school: { type: "string" },
+          ...careerInput,
         },
       },
       UserReplace: {
@@ -1422,6 +1584,7 @@ export const openApiSpec = {
           email: { type: "string", format: "email", description: "Stored in lowercase; must be unique (a duplicate gives 409)." },
           age: { type: "integer", minimum: 1 },
           school: { type: "string" },
+          ...careerInput,
         },
       },
       UserPatch: {
@@ -1432,6 +1595,7 @@ export const openApiSpec = {
           email: { type: "string", format: "email", description: "Stored in lowercase; must be unique (a duplicate gives 409)." },
           age: { type: "integer", minimum: 1 },
           school: { type: "string" },
+          ...careerInput,
         },
       },
       Announcement: {

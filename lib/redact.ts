@@ -14,10 +14,13 @@ const RESET_TOKEN = /((?:token|tokenHash|code|state)(?:=|"\s*:\s*"))[^\s&"',;]{1
 
 // Secret settings whose values must never reach a log (Week 11). Only the names are listed;
 // the values are read from the environment when a text is redacted.
-const SECRET_SETTINGS = ["MAILTRAP_API_TOKEN", "GOOGLE_CLIENT_SECRET"];
+const SECRET_SETTINGS = ["MAILTRAP_API_TOKEN", "GOOGLE_CLIENT_SECRET", "DATABASE_URL"];
+
+// The password in a connection string (postgresql://user:password@host), Deployment.
+const URL_PASSWORD = /(\b[a-z][a-z0-9+.-]*:\/\/[^:\/\s@]+:)[^@\s]+@/gi;
 
 export function redactSecrets(text: string): string {
-  let result = text.replace(BCRYPT_HASH, "[redacted]").replace(RESET_TOKEN, "$1[redacted]");
+  let result = text.replace(BCRYPT_HASH, "[redacted]").replace(RESET_TOKEN, "$1[redacted]").replace(URL_PASSWORD, "$1[redacted]@");
   for (const name of SECRET_SETTINGS) {
     const value = process.env[name]?.trim();
     if (value && value.length >= 8) result = result.split(value).join("[redacted]");

@@ -24,6 +24,14 @@ services:
       APP_URL: ${APP_URL:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # Deployment (optional, ddd.md Deployment). At start the container applies the migrations,
+      # then SEED_DEMO=true seeds ONLY an empty users table, and ADMIN_EMAIL makes that user an ADMIN.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      SEED_DEMO: ${SEED_DEMO:-}
+      # The image runs with NODE_ENV=production, so its seed uses DEMO_PASSWORD for alumni@ and
+      # student@homecoming.test (none without it) and random passwords for the fake users.
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    # The image's HEALTHCHECK calls /api/health (the app and a database check).
     # Start the app only after the database passes its healthcheck.
     depends_on:
       db:

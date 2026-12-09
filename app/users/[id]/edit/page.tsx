@@ -31,7 +31,7 @@ export default async function EditUserPage({ params }: PageProps<"/users/[id]/ed
         </Link>
       </p>
       <h1 id="edit-user-title">Edit user</h1>
-      <p className="meta">Only the fields you change are updated; empty fields keep their current value.</p>
+      <p className="meta">Only the fields you change are updated: an empty name, email or age keeps its current value; an empty career field is cleared.</p>
       <UserForm action={updateUserAction.bind(null, user.id)} user={user} submitLabel="Save changes" />
     </section>
   );

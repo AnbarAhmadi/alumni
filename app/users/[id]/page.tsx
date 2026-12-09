@@ -13,7 +13,7 @@ import { deleteUserAction } from "../actions";
 
 // The tab title: "<name> | Homecoming", or the 404 title if there is no such record.
 export async function generateMetadata({ params }: PageProps<"/users/[id]">): Promise<Metadata> {
-  const { ok, data } = await UserDirectoryController.profile((await params).id);
+  const { ok, data } = await UserDirectoryController.profile((await params).id, null);
   return { title: ok && data ? `${data.fullName} | Homecoming` : "Page not found | Homecoming" };
 }
 
@@ -25,7 +25,7 @@ export default async function UserPage({ params, searchParams }: PageProps<"/use
   const viewer = viewerOf(await guardPage("page /users/[id]", `/users/${id}`));
   const { updated, blocked } = await searchParams;
   const blockedMessage = AdminController.BLOCKED[String(blocked) as AdminController.BlockedCode];
-  const { ok, data: user } = await UserDirectoryController.profile(id);
+  const { ok, data: user } = await UserDirectoryController.profile(id, viewer);
   if (!ok || !user) notFound();
 
   return (

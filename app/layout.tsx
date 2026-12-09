@@ -40,7 +40,7 @@ async function headerUser() {
 
 // The one layout of the website (DESIGN.md rule 1): header with the wordmark and
 // the navigation, one centred content column, footer. Pages fill the column; a
-// section with the class "full-bleed" may span the full width (the homepage hero).
+// section with the class "full-bleed" may span the full width.
 // Reading the session cookie makes every page render per request.
 export default async function RootLayout({
   children,

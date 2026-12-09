@@ -1,5 +1,7 @@
 "use server";
 
+import { CAREER_FIELDS } from "@/lib/career";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import * as AuthController from "@/controllers/AuthController";
@@ -14,7 +16,7 @@ import { guardForm, viewerOf } from "@/lib/guard";
 // The typed values, sent back on an error so the form keeps them.
 function typedValues(formData: FormData) {
   const values: Record<string, string> = {};
-  for (const name of ["fullName", "email", "age", "school"]) {
+  for (const name of ["fullName", "email", "age", "school", ...CAREER_FIELDS]) {
     values[name] = String(formData.get(name) ?? "");
   }
   return values;
@@ -27,7 +29,7 @@ export async function createUserAction(
 ): Promise<UserFormState> {
   await guardForm("form createUser", "/users");
   const result = await UserController.create(formData);
-  if (!result.ok) return { error: result.error, field: result.field, values: typedValues(formData) };
+  if (!result.ok) return { error: result.error, field: result.field, values: typedValues(formData), at: Date.now() };
 
   revalidatePath("/users");
   redirect(`/users?created=${result.data.id}`);
@@ -41,9 +43,11 @@ export async function updateUserAction(
 ): Promise<UserFormState> {
   await guardForm("form updateUser", `/users/${id}/edit`, id);
   const result = await UserController.update(id, formData);
-  if (!result.ok) return { error: result.error, field: result.field, values: typedValues(formData) };
+  if (!result.ok) return { error: result.error, field: result.field, values: typedValues(formData), at: Date.now() };
 
-  revalidatePath("/users");
+  // Every page that shows this user: /users, /users/:id, its edit page, /me and the header's
+  // name (when you edit yourself), so the layout and everything under it.
+  revalidatePath("/", "layout");
   redirect(`/users/${id}?updated=1`);
 }
 

@@ -4,6 +4,8 @@ import { connection } from "next/server";
 import * as MeController from "@/controllers/MeController";
 import { ProfileForm, PasswordForm } from "@/components/MeForms";
 import UserDetails from "@/components/UserDetails";
+import { logoutAction } from "@/app/login/actions";
+import { can } from "@/lib/access";
 import { guardPage } from "@/lib/guard";
 import { ROLE_LABELS } from "@/lib/navigation";
 import { changeMyPasswordAction, updateMyProfileAction } from "./actions";
@@ -22,10 +24,15 @@ export default async function MePage() {
   return (
     <div className="stack reading">
       <section aria-labelledby="profile-title">
+        {/* The role badge (Student, Alumni or Admin) is next to the name here, not in the header (Week 11). */}
         <UserDetails user={user} roleLabel={ROLE_LABELS[user.role]} />
-        <p>
-          <Link href="/me/applications" className="text-link">My applications</Link>
-        </p>
+        <div className="me-actions">
+          {can("page /me/applications", viewer) && <Link href="/me/applications" className="text-link">My applications</Link>}
+          {/* Log out is also in the header's account menu; a POST form, never a link. */}
+          <form action={logoutAction}>
+            <button type="submit" className="button">Log out</button>
+          </form>
+        </div>
       </section>
 
       <section aria-labelledby="me-details-title">

@@ -23,6 +23,7 @@ export const GOOGLE_ERRORS = {
   unverified: "Google hasn't verified this email address, so it can't be used here.",
   conflict: "This account is already linked to another Google account.",
   failed: "Google sign-in didn't work. Try again later.",
+  rateLimited: "Too many attempts, try again later.", // Week 11, ddd.md Rate limiting
 } as const;
 export type GoogleProblem = keyof typeof GOOGLE_ERRORS;
 
@@ -58,6 +59,20 @@ function sameText(a: string, b: string): boolean {
   const left = Buffer.from(a);
   const right = Buffer.from(b);
   return left.length === right.length && timingSafeEqual(left, right);
+}
+
+// ADMIN_EMAIL (ddd.md Deployment): a Google login whose VERIFIED email equals ADMIN_EMAIL makes
+// that account an ADMIN. Only here, where Google has verified the email: never through password
+// registration, whose email nobody has checked. Logs the user id only.
+function isAdminEmail(verifiedEmail: string): boolean {
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  return Boolean(adminEmail) && verifiedEmail.trim().toLowerCase() === adminEmail;
+}
+
+async function promoteIfAdminEmail(userId: number, verifiedEmail: string): Promise<void> {
+  if (isAdminEmail(verifiedEmail) && (await UserModel.promoteToAdmin(userId))) {
+    console.log(`Login with Google: user id ${userId} is now an ADMIN (their verified email is ADMIN_EMAIL).`);
+  }
 }
 
 export type NewGoogleUser = { sub: string; email: string; name: string };
@@ -97,10 +112,14 @@ export async function finish(input: {
   if (!profile.emailVerified) return problem("unverified");
 
   const { byGoogleId, byEmail } = await UserModel.findForGoogle(profile.sub, profile.email);
-  if (byGoogleId) return { code: "login", userId: byGoogleId };
+  if (byGoogleId) {
+    await promoteIfAdminEmail(byGoogleId, profile.email); // the email is verified (checked above)
+    return { code: "login", userId: byGoogleId };
+  }
   if (byEmail) {
     if (byEmail.googleId && byEmail.googleId !== profile.sub) return problem("conflict");
     if (!byEmail.googleId && !(await UserModel.linkGoogle(byEmail.id, profile.sub))) return problem("conflict");
+    await promoteIfAdminEmail(byEmail.id, profile.email);
     return { code: "login", userId: byEmail.id };
   }
   return { code: "new", profile: { sub: profile.sub, email: profile.email.toLowerCase(), name: profile.name } };
@@ -153,6 +172,11 @@ export type CompleteResult =
 export async function completeProfile(pending: NewGoogleUser, input: Record<string, unknown>): Promise<CompleteResult> {
   try {
     const user = await UserModel.registerWithGoogle(input, { googleId: pending.sub, email: pending.email });
+    // pending.email comes from the signed cookie, written only after Google verified it (finish).
+    if (isAdminEmail(pending.email) && (await UserModel.promoteToAdmin(user.id))) {
+      console.log(`Login with Google: new user id ${user.id} is an ADMIN (their verified email is ADMIN_EMAIL).`);
+      return { code: "created", user: { ...user, role: "ADMIN" } };
+    }
     return { code: "created", user };
   } catch (err) {
     if (err instanceof RegistrationError) return { code: "invalid", errors: err.errors };

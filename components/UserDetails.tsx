@@ -1,4 +1,5 @@
-import type { UserWithStatus } from "@/models/User";
+import { sectorLabel } from "@/lib/career";
+import type { UserWithStatus, WithPrivateEmail } from "@/models/User";
 
 // "Şelale Öztürk" -> "ŞÖ": the first letter of the first and the last name,
 // uppercased with Turkish rules (i -> İ).
@@ -8,9 +9,11 @@ function initials(fullName: string) {
   return letters.map((part) => part.charAt(0).toLocaleUpperCase("tr-TR")).join("");
 }
 
-// The profile header: initials avatar, the name in large serif, and the user's details.
+// The profile header: initials avatar, the name in large serif, and the user's details,
+// with the career info (Week 11: company, job title, city, sector, LinkedIn and bio).
 // roleLabel (Week 10, /me): shown as the badge instead of "Alumni".
-export default function UserDetails({ user, roleLabel }: { user: UserWithStatus; roleLabel?: string }) {
+// Week 11: the Email line only when the email is there (an admin or the user themselves).
+export default function UserDetails({ user, roleLabel }: { user: WithPrivateEmail<UserWithStatus>; roleLabel?: string }) {
   return (
     <div className="profile">
       <div className="profile-head">
@@ -21,10 +24,12 @@ export default function UserDetails({ user, roleLabel }: { user: UserWithStatus;
         </div>
       </div>
       <dl className="facts">
-        <div>
-          <dt>Email</dt>
-          <dd>{user.email}</dd>
-        </div>
+        {user.email && (
+          <div>
+            <dt>Email</dt>
+            <dd>{user.email}</dd>
+          </div>
+        )}
         <div>
           <dt>School</dt>
           <dd>{user.school ?? "—"}</dd>
@@ -33,7 +38,41 @@ export default function UserDetails({ user, roleLabel }: { user: UserWithStatus;
           <dt>Graduation year</dt>
           <dd>{user.graduationYear ?? "—"}</dd>
         </div>
+        <div>
+          <dt>Current company</dt>
+          <dd>{user.currentCompany ?? "—"}</dd>
+        </div>
+        <div>
+          <dt>Job title</dt>
+          <dd>{user.jobTitle ?? "—"}</dd>
+        </div>
+        <div>
+          <dt>City</dt>
+          <dd>{user.city ?? "—"}</dd>
+        </div>
+        <div>
+          <dt>Sector</dt>
+          <dd>{sectorLabel(user.sector, user.sectorOther) ?? "—"}</dd>
+        </div>
+        <div>
+          <dt>LinkedIn</dt>
+          <dd>
+            {user.linkedinUrl ? (
+              <a href={user.linkedinUrl} rel="noopener noreferrer nofollow">
+                {user.linkedinUrl.replace(/^https:\/\/(www\.)?/, "")}
+              </a>
+            ) : (
+              "—"
+            )}
+          </dd>
+        </div>
       </dl>
+      {user.bio && (
+        <section className="profile-bio" aria-labelledby="profile-bio-title">
+          <h2 id="profile-bio-title" className="card-title">About</h2>
+          <p className="message">{user.bio}</p>
+        </section>
+      )}
     </div>
   );
 }
