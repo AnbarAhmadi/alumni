@@ -91,6 +91,7 @@ This project is being built incrementally over the semester. Status is updated w
 - [x] **Week 11:** Career info on profiles: optional current company, job title, city, sector (one of 14; with "Other" the person types their own in "Your sector", migration `20261208140000_add_sector_other`), LinkedIn address and a bio of up to 500 characters (migration `20261208120000_add_career_info`), checked on the server and edited on `/me`, `/users/:id/edit` and `PUT`/`PATCH /api/users/:id`, shown on `/users/:id`. The seed gives graduates realistic career values and adds three demo accounts (see Demo accounts)
 - [x] **Week 11:** Alumni Directory on `/users`: search by name or company, filters for role, graduation year, city and sector (the options come from the saved data), sort by name A–Z or graduation year (newest first), 10 per page, a count, Clear filters and an empty state. All on the server and in the URL, so a filtered list can be shared; `GET /api/users` takes the same parameters (see Alumni Directory). Emails are shown only to admins and to the user themselves
 - [x] **Week 12:** Ready for Coolify (Docker, Traefik in front, PostgreSQL in its own container): a production `Dockerfile` (multi-stage, non-root, `HEALTHCHECK` on `/api/health`), a start script that applies the migrations, can seed an empty database (`SEED_DEMO=true`) and can make the first admin (`ADMIN_EMAIL`), `/api/health` with a database check, and safe reverse-proxy settings (secure cookies only with an `https` `APP_URL`, the client IP and protocol from the proxy's headers). See Deploy with Coolify
+- [x] **Week 12:** CI and the Render Blueprint: GitHub Actions builds the image on every push and pull request to `main` and checks that it starts and `/api/health` answers `200`; `render.yaml` creates the web service and a free PostgreSQL 17 on Render, which deploys only commits whose checks pass. See Deploy on Render
 - [x] **Week 11:** Admin statistics on `/admin/stats` (totals, the employed share, alumni per graduation year and per sector, top 10 cities and companies, as plain CSS bars with their numbers as text) and CSV export of the directory ("Download CSV" on `/users` and `GET /api/users/export.csv`, admin only, the current filters, safe against CSV injection; see Admin statistics and CSV export)
 
 ### Upcoming
@@ -347,6 +348,8 @@ alumni/
 ├── package.json                          # Project name, npm scripts and dependencies
 ├── package-lock.json                     # Exact installed versions of the dependencies
 ├── .gitignore                            # Keeps node_modules, .next, generated/, logs/, .env files and local Postman files out of Git
+├── .github/workflows/ci.yml              # CI (Week 12): build the image, start it with PostgreSQL 17, wait for /api/health = 200
+├── render.yaml                           # Render Blueprint (Week 12): web service homecoming-alumni + free PostgreSQL 17, no secret values
 ├── Dockerfile                            # Production image (Week 12): deps, build, start tools, small runner (node:24-alpine, non-root, HEALTHCHECK)
 ├── docker-compose.yml                    # Services: web (the app) and db (PostgreSQL 17 with the postgres_data volume)
 ├── .dockerignore                         # Keeps .env files, .git, node_modules, logs, docs and screenshots out of the image
@@ -1029,9 +1032,48 @@ On a fresh database (for example after `docker compose down -v`), `npx prisma mi
 
 ---
 
-## 🚢 Deploy with Coolify (Week 12)
+## 🚢 Deploy (Week 12)
 
-Coolify builds the `Dockerfile`, runs it behind its Traefik proxy, and runs PostgreSQL in its own container. Details: [ddd.md](ddd.md), Deployment.
+The same Docker image runs everywhere: on your computer (`docker compose up`), in CI, on Render and on Coolify. Details: [ddd.md](ddd.md), Deployment.
+
+### CI and CD in one minute
+
+- **CI (continuous integration):** a machine tries every push. On every push and pull request to `main`, GitHub Actions (`.github/workflows/ci.yml`) builds the Docker image, starts it with a throwaway PostgreSQL 17, and waits until `/api/health` answers `200` (so the migrations ran, the demo seed ran and the database answers). Green tick: it works. Red cross: the log shows why. See the **Actions** tab on GitHub.
+- **CD (continuous deployment):** green goes live by itself. Render watches `main` and deploys a commit only when its checks pass (`autoDeployTrigger: checksPass` in `render.yaml`).
+- **Red = the old version stays.** A failed check never deploys. And if a deploy itself fails (for example a migration error, or `/api/health` never says `200`), Render keeps the previous version running.
+
+### Deploy on Render (free, step by step)
+
+`render.yaml` in the project root is a **Render Blueprint**: it describes the web service `homecoming-alumni` (Docker, free plan, Frankfurt, health check `/api/health`) and a free PostgreSQL 17 database `homecoming-db`. Render reads it and creates both.
+
+1. **Push the code to GitHub** (`git push`). Wait for the green tick in the **Actions** tab.
+2. **Create a Render account** at [render.com](https://render.com) and connect your GitHub account when it asks.
+3. In the Render dashboard, click **New** → **Blueprint**, and **pick this repository**. Render shows what `render.yaml` will create: the web service and the database.
+4. **Fill in the values** Render asks for (they are marked `sync: false` in `render.yaml`, so they never live in the code). Leave the ones you don't use empty:
+
+| Name | What to enter |
+| --- | --- |
+| `APP_URL` | The service's **https** address: `https://homecoming-alumni.onrender.com` (Render shows the real one at the top of the service page; if the name was taken it has a few extra characters). No trailing slash |
+| `ADMIN_EMAIL` | Your Google email: logging in with Google with it makes you the admin |
+| `DEMO_PASSWORD` | A password of at least 12 characters for the demo accounts `alumni@` and `student@homecoming.test`. Empty: no demo accounts |
+| `MAILTRAP_API_TOKEN`, `MAILTRAP_INBOX_ID`, `MAIL_FROM` | Optional, as in Set up mail |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional, as in Set up Login with Google (needed for the admin login above) |
+
+   `DATABASE_URL` (from the database) and `SEED_DEMO=true` are filled in by the Blueprint; `PORT` is set by Render.
+5. Click **Apply**. The first build takes a few minutes; the log is on the service's page. It is live when the status says **Live** and `<APP_URL>/api/health` shows `{"status":"ok"}`.
+6. **Check `APP_URL`:** if the real address differs from what you entered, open the service → **Environment**, correct `APP_URL` and save (Render redeploys). Later changes to these values are always made there, not in `render.yaml`.
+7. **Google:** in Google Cloud Console → APIs & Services → Credentials → your OAuth client, add the **Authorized redirect URI** `<APP_URL>/login/google/callback`, for example `https://homecoming-alumni.onrender.com/login/google/callback`. Then log in with Google with your `ADMIN_EMAIL`: you are the admin.
+8. **From now on:** every push to `main` that passes CI goes live by itself.
+
+**Good to know about the free plan:**
+
+- **It sleeps.** After 15 minutes without visitors the service stops; the next visit wakes it, which takes **up to about a minute**. That is normal, not a crash.
+- **The free database expires after 30 days.** Render then gives 14 days to upgrade it, then deletes it **with all its data**. For a longer demo, upgrade the database or create a new one (the next start migrates and, with `SEED_DEMO=true`, seeds it again).
+- No backups, 1 GB of storage, and files written by the app (such as `logs/`) are lost when the service restarts.
+
+### Deploy with Coolify (alternative)
+
+Coolify builds the `Dockerfile`, runs it behind its Traefik proxy, and runs PostgreSQL in its own container.
 
 1. **Database:** in Coolify, add a PostgreSQL resource (17) in the same project. Copy its **internal** connection URL (`postgresql://...@<container>:5432/...`).
 2. **App:** add the Git repository as an application with the **Dockerfile** build pack. **Port: `3000`** (Ports Exposes). Add your domain; Traefik gives it HTTPS.

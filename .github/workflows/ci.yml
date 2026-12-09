@@ -1,0 +1,83 @@
+# CI (ddd.md Deployment): on every push and pull request to main, a GitHub machine builds the
+# production Docker image, starts it against a throwaway PostgreSQL 17, and waits until
+# GET /api/health answers 200 (migrations applied, demo seed run, database reachable).
+# Render deploys a commit only when this passes (render.yaml: autoDeployTrigger: checksPass).
+#
+# No real secrets: every value below is a test-only dummy for this throwaway database.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker:
+    name: Docker image starts and is healthy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-test-only
+          POSTGRES_DB: homecoming
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d homecoming"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Build the Docker image
+        run: docker build -t homecoming:ci .
+
+      # Host network: the app reaches the service container on localhost:5432, and the
+      # runner reaches the app on localhost:3000.
+      - name: Start the app
+        run: |
+          docker run -d --name homecoming --network host \
+            -e PORT=3000 \
+            -e DATABASE_URL=postgresql://ci:ci-test-only@localhost:5432/homecoming \
+            -e APP_URL=http://localhost:3000 \
+            -e SEED_DEMO=true \
+            -e DEMO_PASSWORD=a-test-password-123 \
+            homecoming:ci
+
+      - name: Wait for GET /api/health to return 200
+        run: |
+          for i in $(seq 1 90); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/health || true)
+            if [ "$code" = "200" ]; then
+              echo "Healthy after about $((i * 2)) seconds: $(curl -s http://localhost:3000/api/health)"
+              exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' homecoming)" != "true" ]; then
+              echo "The container stopped before it was healthy."
+              break
+            fi
+            sleep 2
+          done
+          echo "::error::GET /api/health did not return 200 (last status: ${code:-none})."
+          echo "----- container logs -----"
+          docker logs homecoming
+          exit 1
+
+      - name: Container logs
+        if: always()
+        run: docker logs homecoming || true

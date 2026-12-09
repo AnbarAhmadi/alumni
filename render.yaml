@@ -1,0 +1,50 @@
+# Render Blueprint (ddd.md Deployment; README: Deploy on Render). Render → New → Blueprint →
+# this repository creates the web service and its PostgreSQL database from this file.
+# No secret values here: the values with `sync: false` are asked for in the Render dashboard
+# when the Blueprint is first created. Render sets PORT itself; the image listens on $PORT.
+
+services:
+  - type: web
+    name: homecoming-alumni
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    # Deploy a new commit only after its GitHub checks (the CI workflow) pass.
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: homecoming-db
+          property: connectionString
+      # Fills an EMPTY database with demo data once (never when users exist). In production
+      # the fake users get random passwords and there is no demo admin.
+      - key: SEED_DEMO
+        value: "true"
+      # Entered in the Render dashboard (never in this file):
+      - key: APP_URL # the service's https address, e.g. https://homecoming-alumni.onrender.com
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: DEMO_PASSWORD
+        sync: false
+      - key: MAILTRAP_API_TOKEN
+        sync: false
+      - key: MAILTRAP_INBOX_ID
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+
+databases:
+  - name: homecoming-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "17"
+    databaseName: homecoming
+    user: homecoming

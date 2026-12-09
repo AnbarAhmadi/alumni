@@ -664,12 +664,16 @@ The table is `password_resets` (section 2). The logic is in `services/PasswordRe
 
 ## 🚢 Deployment (Week 12)
 
-The app runs on a server with **Coolify**: Coolify builds the `Dockerfile`, puts **Traefik** in front (HTTPS, the domain), and runs **PostgreSQL in its own container**. `docker compose up` uses the same image locally.
+One Docker image, built from the `Dockerfile`, runs everywhere: locally (`docker compose up`), in **CI** (GitHub Actions), on **Render** (the main host, from the Blueprint `render.yaml`) and on **Coolify** (the alternative: Traefik in front, PostgreSQL in its own container). The hosts put a reverse proxy with HTTPS in front of it and run PostgreSQL separately.
 
 | Item | Design |
 | --- | --- |
+| CI (`.github/workflows/ci.yml`) | On every push and pull request to `main`, timeout 10 minutes: build the image, start a PostgreSQL 17 service container, run the image with `DATABASE_URL`, `APP_URL` and test-only dummies (`SEED_DEMO=true`, `DEMO_PASSWORD=a-test-password-123`), and wait until `GET /api/health` returns `200`; otherwise print the container log and fail. No real secrets. |
+| Render (`render.yaml`) | Web service `homecoming-alumni`: `runtime: docker`, plan `free`, region `frankfurt`, `healthCheckPath: /api/health`, `autoDeployTrigger: checksPass` (deploy a commit only when its GitHub checks pass). Database `homecoming-db`: free PostgreSQL 17 in Frankfurt. `DATABASE_URL` comes from the database (`fromDatabase`, `connectionString`), `SEED_DEMO` is `"true"`, and `APP_URL`, `ADMIN_EMAIL`, `DEMO_PASSWORD`, the Mailtrap and Google values are `sync: false` (entered in the dashboard, never in the file). Render sets `PORT`. |
+| CD | Green CI → Render deploys by itself. Red CI → no deploy. A deploy whose start fails (a migration error, or `/api/health` never `200`) is not switched to: the old version keeps running. |
+| Free plan limits | The web service sleeps after 15 minutes without traffic (the next visit waits about a minute); the free database expires after 30 days (then 14 days to upgrade before it is deleted), has no backups and 1 GB; the container's files (`logs/`) are lost on restart. |
 | Image | `Dockerfile`, multi-stage on `node:24-alpine`: `npm ci` -> `prisma generate` + `next build` (standalone) -> a small runner with the standalone server, plus `/app/tools` (the Prisma CLI, the migrations, the seed, `scripts/start-tasks.mts`; owned by root, read-only for the app). Runs as the non-root `node` user; only `logs/` is writable. |
-| Network | Listens on `0.0.0.0:$PORT` (`PORT` default `3000`), `EXPOSE 3000`. Traefik forwards to it over plain http. |
+| Network | Listens on `0.0.0.0:$PORT` (`PORT` default `3000`), `EXPOSE 3000`. The host's proxy (Render's, or Traefik on Coolify) forwards to it over plain http; Render sets `PORT` itself. |
 | Secrets | None in the image: `.dockerignore` leaves out every `.env*` file, `.git`, `node_modules`, `logs` and `docs` (screenshots). Every setting is read from the environment **at runtime** (no route is prerendered with them, and no `NEXT_PUBLIC_` variable holds one). |
 | Start (`scripts/docker-start.sh`) | 1. `prisma migrate deploy` (pending migrations only, never a reset; a failure stops the container). 2. `SEED_DEMO=true`: the demo seed, **only when `users` is empty**: checked by the start script and again inside the seed's transaction (it locks `users`, counts, and stops if there is a row; in this mode it never truncates). 3. `ADMIN_EMAIL`: the user with that email becomes `ADMIN` **only if it has signed in with Google** (`googleId` set) or already is one; a password-only account is never promoted (the log says so). 4. `exec node server.js`. The log shows user ids and counts only, never an email, password or `DATABASE_URL`. |
 | `ADMIN_EMAIL` and Google | A Google login whose **verified** email equals `ADMIN_EMAIL` gets `ADMIN` (existing, linked or new account; `GoogleAuthService`). Password registration never promotes, because nobody checked that email; neither does the start-up step for a password-only account. |
@@ -678,7 +682,7 @@ The app runs on a server with **Coolify**: Coolify builds the `Dockerfile`, puts
 | Cookies | `httpOnly` and `sameSite: lax` always; `secure` only when `APP_URL` starts with `https://`. The site may first run over plain http on an IP address, where a secure cookie would never come back and login would fail. |
 | Behind the proxy (`lib/site.ts`) | **Client IP** (rate limiter): the last `X-Forwarded-For` entry (the one Traefik wrote). **Links and redirects:** from `APP_URL`; without it, from the last `X-Forwarded-Proto` (`http`/`https` only) and `X-Forwarded-Host`/`Host` (checked against a host pattern), never from `request.url` (behind the proxy that is the app's own `http://0.0.0.0:3000`). Mails and Google's redirect address always use `APP_URL`. |
 
-**Environment values on the server:** `DATABASE_URL` and `APP_URL` (required); `ADMIN_EMAIL` (recommended); `SEED_DEMO` and `DEMO_PASSWORD`, the three Mailtrap values and the two Google values (optional). `PORT`, `HOSTNAME` and `NODE_ENV` are set in the image.
+**Environment values on the server** (Render: `DATABASE_URL` and `SEED_DEMO` come from the Blueprint, `PORT` from Render): `DATABASE_URL` and `APP_URL` (required); `ADMIN_EMAIL` (recommended); `SEED_DEMO` and `DEMO_PASSWORD`, the three Mailtrap values and the two Google values (optional). `PORT`, `HOSTNAME` and `NODE_ENV` are set in the image.
 
 ---
 
