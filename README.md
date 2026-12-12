@@ -2,6 +2,9 @@
 
 **Stay connected after graduation.**
 
+**Live site:** https://alumnest-0zyc.onrender.com/
+Note: this runs on Render's free plan, so the site goes to sleep after 15 minutes without visitors. The first visit afterwards can take up to a minute to wake it up.
+
 Alumnest is the alumni tracking system of the Management Information Systems Department, Istanbul University: a full-stack web app that keeps the department in touch with its graduates and lets students and alumni find each other and share jobs. It was built as a semester project for the Web Programming course.
 
 ## Features
