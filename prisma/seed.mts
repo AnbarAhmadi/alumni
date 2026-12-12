@@ -52,6 +52,11 @@ if (!connectionString) {
 const passwords = seedPasswords();
 console.log(`Seed passwords: ${passwords.note}.`);
 
+// Every password is hashed here, BEFORE the transaction: bcrypt is slow on a small server CPU,
+// and time spent hashing inside a transaction counts against its timeout (Prisma P2028).
+const fakeUsers = buildUsers(USER_COUNT, passwords.userHash);
+const demoAccounts = passwords.demoHash ? buildDemoAccounts(passwords.demoHash, passwords.demoAdmin) : [];
+
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 
 try {
@@ -69,12 +74,10 @@ try {
       await tx.$executeRaw`TRUNCATE TABLE "password_resets", "sessions", "applications", "job_postings", "users", "announcements" RESTART IDENTITY`;
     }
 
-    const users = await tx.user.createManyAndReturn({ data: buildUsers(USER_COUNT, passwords.userHash), select: { id: true } });
+    const users = await tx.user.createManyAndReturn({ data: fakeUsers, select: { id: true } });
     // Week 11: the three demo accounts (admin, alumni, student) after the fake users. They own no
     // postings and made no applications, so the rows below stay the same as before.
-    const demo = await tx.user.createMany({
-      data: passwords.demoHash ? buildDemoAccounts(passwords.demoHash, passwords.demoAdmin) : [],
-    });
+    const demo = await tx.user.createMany({ data: demoAccounts });
     const announcements = await tx.announcement.createMany({ data: buildAnnouncements(ANNOUNCEMENT_COUNT) });
 
     const userIds = users.map((u) => u.id);
@@ -87,7 +90,7 @@ try {
     });
 
     return { users: users.length, demo: demo.count, announcements: announcements.count, postings: postings.length, applications: applications.count };
-  });
+  }, { maxWait: 30_000, timeout: 120_000 }); // a safety net for a very slow server (Prisma's defaults are 2 s and 5 s)
 
   if (!counts) {
     console.log("Seed skipped: the users table is not empty.");
@@ -97,6 +100,12 @@ try {
         `${counts.postings} job postings and ${counts.applications} applications.`,
     );
   }
+} catch (err) {
+  // The reason only (Prisma's last line): the full message prints the inserted rows, password
+  // hashes included, and this output ends up in the server's log.
+  const reason = err instanceof Error ? err.message.trim().split("\n").filter((line) => line.trim()).at(-1) : String(err);
+  console.error(`The seed failed, nothing was changed: ${reason}`);
+  process.exitCode = 1;
 } finally {
   await prisma.$disconnect();
 }

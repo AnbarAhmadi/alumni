@@ -203,6 +203,8 @@ The same Docker image runs everywhere: on your computer (`docker compose up`), i
 7. **Google:** in Google Cloud Console → APIs & Services → Credentials → your OAuth client, add the **Authorized redirect URI** `<APP_URL>/login/google/callback`, for example `https://alumnest.onrender.com/login/google/callback`. Then log in with Google with your `ADMIN_EMAIL`: you are the admin.
 8. **From now on:** every push to `main` that passes CI goes live by itself.
 
+**Slow free CPU and the demo seed:** passwords are hashed before the seed's database transaction, which may take up to 2 minutes. If the seed still fails, the log shows `[start] ERROR: the demo seed failed` and the app starts without demo data; the next restart tries again (the users table is still empty). A failed database migration still stops the start.
+
 **Good to know about the free plan:**
 
 - **It sleeps.** After 15 minutes without visitors the service stops; the next visit wakes it, which takes **up to about a minute**. That is normal, not a crash.

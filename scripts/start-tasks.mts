@@ -7,7 +7,9 @@
 //      Google (googleId set, so Google verified the email) or already is an ADMIN. A
 //      password-only account is never promoted: anybody could have registered that email.
 //      (A Google login with that VERIFIED email also gives ADMIN, see GoogleAuthService.ts.)
-// Any failure stops the container with exit code 1, so the app never runs on an old schema.
+// A failed migration (or ADMIN_EMAIL step) stops the container with exit code 1, so the app never
+// runs on an old schema. The demo seed is optional: if it fails, the error is logged and the app
+// starts anyway (it is tried again at the next start, while the users table is still empty).
 // Logs never show DATABASE_URL, passwords or emails: only user ids and counts.
 import { spawnSync } from "node:child_process";
 import path from "node:path";
@@ -38,17 +40,34 @@ say("Applying database migrations (prisma migrate deploy)...");
 run("prisma migrate deploy", [path.join(TOOLS_DIR, "node_modules/prisma/build/index.js"), "migrate", "deploy"]);
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
-try {
-  // 2. Demo seed, only into an empty users table
-  if (process.env.SEED_DEMO?.trim().toLowerCase() === "true") {
+
+// The demo seed never stops the start: it only logs what went wrong (never a secret).
+async function seedDemo() {
+  try {
     const users = await prisma.user.count();
     if (users > 0) {
       say(`SEED_DEMO=true, but the users table has ${users} users: the demo seed is skipped (it never runs when users exist).`);
-    } else {
-      say("SEED_DEMO=true and the users table is empty: running the demo seed...");
-      run("The demo seed", [path.join(TOOLS_DIR, "prisma/seed.mts"), "--only-if-empty"]);
+      return;
     }
+    say("SEED_DEMO=true and the users table is empty: running the demo seed...");
+    const result = spawnSync(process.execPath, [path.join(TOOLS_DIR, "prisma/seed.mts"), "--only-if-empty"], {
+      cwd: TOOLS_DIR,
+      stdio: "inherit",
+      env: process.env,
+      timeout: 300_000, // a hung seed must not keep the app from starting
+    });
+    if (result.status !== 0) {
+      console.error(`[start] ERROR: the demo seed failed (exit code ${result.status ?? result.signal}). Starting the app without demo data.`);
+    }
+  } catch (err) {
+    const reason = err instanceof Error ? err.message.trim().split("\n").filter((line) => line.trim()).at(-1) : String(err);
+    console.error(`[start] ERROR: the demo seed step failed: ${reason}. Starting the app without demo data.`);
   }
+}
+
+try {
+  // 2. Demo seed, only into an empty users table (optional)
+  if (process.env.SEED_DEMO?.trim().toLowerCase() === "true") await seedDemo();
 
   // 3. ADMIN_EMAIL: promote an existing user
   const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();

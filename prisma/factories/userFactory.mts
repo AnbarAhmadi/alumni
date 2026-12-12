@@ -16,14 +16,15 @@ const DEMO_PASSWORD_HASH = bcrypt.hashSync(DEMO_PASSWORD, DEMO_SALT);
 // Development: as before, every seeded user and the 3 demo accounts get "homecoming-demo".
 // Production (NODE_ENV=production, a public server): that public password is never used and
 // admin@homecoming.test is never created.
-//   - The fake users get a random, unguessable password each (32 random bytes, thrown away).
+//   - The fake users share ONE hash of one random password (32 random bytes, thrown away): nobody
+//     knows it, so they are still unguessable, and hashing once is fast on a slow server CPU.
 //   - The demo accounts alumni@ and student@ get the DEMO_PASSWORD environment value (at least
 //     12 characters, hashed with a random salt). Without it (or too short) they aren't created.
 export const MIN_DEMO_PASSWORD_LENGTH = 12;
 const BCRYPT_COST = 10; // the same as the app (models/User.ts)
 
 export type SeedPasswords = {
-  userHash: () => string; // a hash for each fake user
+  userHash: () => string; // the hash for a fake user (computed once, then reused)
   demoHash: string | null; // the demo accounts' hash, or null: no demo accounts
   demoAdmin: boolean; // whether admin@homecoming.test is created
   note: string; // for the log: what was chosen, never a password
@@ -33,7 +34,8 @@ export function seedPasswords(env: NodeJS.ProcessEnv = process.env): SeedPasswor
   if (env.NODE_ENV !== "production") {
     return { userHash: () => DEMO_PASSWORD_HASH, demoHash: DEMO_PASSWORD_HASH, demoAdmin: true, note: `development: the demo password "${DEMO_PASSWORD}"` };
   }
-  const userHash = () => bcrypt.hashSync(randomBytes(32).toString("base64url"), BCRYPT_COST);
+  const fakeUsersHash = bcrypt.hashSync(randomBytes(32).toString("base64url"), BCRYPT_COST);
+  const userHash = () => fakeUsersHash;
   const demoPassword = env.DEMO_PASSWORD ?? "";
   if ([...demoPassword].length < MIN_DEMO_PASSWORD_LENGTH) {
     const why = demoPassword ? `DEMO_PASSWORD is shorter than ${MIN_DEMO_PASSWORD_LENGTH} characters` : "DEMO_PASSWORD is not set";
