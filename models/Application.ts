@@ -6,7 +6,7 @@
 // and postings). A user can apply to the same posting only once: the database's
 // unique pair (userId, jobPostingId) decides, and a duplicate gives a ConflictError.
 import { prisma } from "@/lib/prisma";
-import { ConflictError, ValidationError } from "./User";
+import { ConflictError, ValidationError, rejectNullChars } from "./User";
 
 export { ConflictError, ValidationError };
 
@@ -71,6 +71,7 @@ function validate(input: ApplicationInput, required: readonly (keyof Application
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     throw new ValidationError("Request body must be an object.");
   }
+  rejectNullChars(input);
 
   for (const field of required) {
     if (input[field] === undefined) throw new ValidationError(`"${field}" is required.`, field);

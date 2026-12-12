@@ -62,7 +62,7 @@ export async function exportCsv(request: Request) {
   return new Response(toCsv(CSV_HEADER, rows), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="homecoming-users-${day}.csv"`,
+      "Content-Disposition": `attachment; filename="alumnest-users-${day}.csv"`,
       "Cache-Control": "no-store",
     },
   });

@@ -10,7 +10,7 @@ type Props = {
   user?: { id: number; fullName: string; role: Role } | null;
 };
 
-// The site header: the wordmark "Homecoming" (BRAND.md Mark), the main bar for this user
+// The site header: the wordmark "Alumnest" (BRAND.md Mark), the main bar for this user
 // (lib/navigation.ts, from the access rules; only looks, the guards are the real check), and
 // when logged in the account menu (Week 11): the user's name opens My profile, My
 // applications and Log out. The role badge is on /me, not here.
@@ -19,7 +19,7 @@ export default function SiteHeader({ user }: Props) {
   return (
     <header className="site-header">
       <div className="column site-header-inner">
-        <Link href="/" className="wordmark">Homecoming</Link>
+        <Link href="/" className="wordmark">Alumnest</Link>
         <nav className="site-nav" aria-label="Main">
           <NavLinks links={navFor(viewer)} />
         </nav>

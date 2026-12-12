@@ -11,10 +11,10 @@ import { can } from "@/lib/access";
 import { guardPage, viewerOf } from "@/lib/guard";
 import { deleteUserAction } from "../actions";
 
-// The tab title: "<name> | Homecoming", or the 404 title if there is no such record.
+// The tab title: "<name> | Alumnest", or the 404 title if there is no such record.
 export async function generateMetadata({ params }: PageProps<"/users/[id]">): Promise<Metadata> {
   const { ok, data } = await UserDirectoryController.profile((await params).id, null);
-  return { title: ok && data ? `${data.fullName} | Homecoming` : "Page not found | Homecoming" };
+  return { title: ok && data ? `${data.fullName} | Alumnest` : "Page not found | Alumnest" };
 }
 
 // GET /users/[id]: one user's profile and their job postings (Read). Delete posts back to this page.

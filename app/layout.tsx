@@ -22,8 +22,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Homecoming",
-  description: "Where our graduates are now. The alumni platform of the Management Information Systems Department, Istanbul University.",
+  title: "Alumnest",
+  description: "Stay connected after graduation. The alumni platform of the Management Information Systems Department, Istanbul University.",
 };
 
 // The logged-in user for the header (Week 10). If the database can't be reached, the

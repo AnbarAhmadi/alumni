@@ -7,7 +7,7 @@ import CountUp from "@/components/CountUp";
 import EmptyState from "@/components/EmptyState";
 
 export const metadata: Metadata = {
-  title: "Home | Homecoming",
+  title: "Home | Alumnest",
 };
 
 // The first line of a message (the card cuts it with "…" if it is longer than one line).
@@ -18,7 +18,7 @@ function firstLine(text: string) {
 // The homepage questions: plain answers about what the site does today.
 const QUESTIONS = [
   {
-    q: "Who is Homecoming for?",
+    q: "Who is Alumnest for?",
     a: "Graduates and current students of the Management Information Systems Department at Istanbul University.",
   },
   {
@@ -54,7 +54,7 @@ export default async function Home() {
     <>
       <section className="hero" aria-labelledby="home-title">
         <p className="eyebrow">Management Information Systems · Istanbul University</p>
-        <h1 id="home-title">Where our graduates are now</h1>
+        <h1 id="home-title">Stay connected after graduation</h1>
         <p className="lead">Users, department news and job postings, in one place.</p>
         <div className="button-row">
           <Link href="/users" className="button primary">See all users</Link>

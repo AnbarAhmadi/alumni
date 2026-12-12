@@ -5,7 +5,7 @@
 // Each posting belongs to exactly one user (userId). Deleting the user deletes
 // their postings in the database (ON DELETE CASCADE).
 import { prisma } from "@/lib/prisma";
-import { ValidationError } from "./User";
+import { ValidationError, rejectNullChars } from "./User";
 
 export { ValidationError };
 
@@ -74,6 +74,7 @@ function validate(input: JobPostingInput, required: readonly (keyof JobPostingFi
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     throw new ValidationError("Request body must be an object.");
   }
+  rejectNullChars(input);
 
   for (const field of required) {
     if (input[field] === undefined) throw new ValidationError(`"${field}" is required.`, field);

@@ -7,6 +7,7 @@
 // setting or a refused mail can't crash a page or a request. Failures are logged on the
 // server with their details (lib/withLogger.ts logServerError); the client gets a short message.
 // A mail's text (which may hold a reset link) is never logged.
+import { nullCharMessage } from "@/lib/nullChar";
 import { logServerError } from "@/lib/withLogger";
 import { MailProviderError, type MailProvider } from "@/providers/MailProvider";
 import { MailtrapProvider } from "@/providers/MailtrapProvider";
@@ -61,7 +62,7 @@ async function deliver(what: string, to: string, subject: string, content: Omit<
   const { from, appUrl } = appSettings();
   const { text, html } = renderMail({ ...content, appUrl });
   try {
-    const { messageIds } = await provider.send({ from: { email: from, name: "Homecoming" }, to: { email: to }, subject, text, html });
+    const { messageIds } = await provider.send({ from: { email: from, name: "Alumnest" }, to: { email: to }, subject, text, html });
     return { ok: true, code: "sent", to, messageIds };
   } catch (err) {
     const details = err instanceof MailProviderError ? err.details : err instanceof Error ? (err.stack ?? err.message) : String(err);
@@ -74,6 +75,9 @@ type TestMailInput = { to?: unknown; subject?: unknown; message?: unknown };
 
 function check(input: TestMailInput) {
   const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+  for (const field of ["to", "subject", "message"] as const) {
+    if (text(input[field]).includes("\u0000")) return { error: nullCharMessage(field), field };
+  }
   const to = text(input.to);
   const subject = text(input.subject);
   const message = text(input.message);
@@ -93,27 +97,27 @@ export async function sendTestMail(input: TestMailInput, sentBy: string): Promis
   return deliver("test mail", checked.to, checked.subject, {
     heading: checked.subject,
     paragraphs: [checked.message],
-    note: `A test mail sent by ${sentBy} from the Homecoming admin panel.`,
+    note: `A test mail sent by ${sentBy} from the Alumnest admin panel.`,
   });
 }
 
 // Week 11: after a successful registration. A failure is only logged; registration never depends on it.
 export async function sendWelcomeMail(user: { fullName: string; email: string }): Promise<MailResult> {
-  return deliver("welcome mail", user.email, "Welcome to Homecoming", {
+  return deliver("welcome mail", user.email, "Welcome to Alumnest", {
     heading: `Welcome, ${user.fullName}`,
     paragraphs: [
-      "Your Homecoming account is ready. You can now find graduates, browse job postings and keep your profile up to date.",
+      "Your Alumnest account is ready. You can now find graduates, browse job postings and keep your profile up to date.",
       "Log in with this email address and the password you chose.",
     ],
-    note: "You get this mail because this address was used to register on Homecoming.",
+    note: "You get this mail because this address was used to register on Alumnest.",
   });
 }
 
 // Week 11: the reset link (valid 1 hour). The link holds the token, so it is never logged.
 export async function sendPasswordResetMail(user: { fullName: string; email: string }, link: string): Promise<MailResult> {
-  return deliver("password reset mail", user.email, "Reset your Homecoming password", {
+  return deliver("password reset mail", user.email, "Reset your Alumnest password", {
     heading: "Reset your password",
-    paragraphs: [`Hello ${user.fullName},`, "Someone asked to reset the password of your Homecoming account. Open this link to choose a new one. It works once, for 1 hour:"],
+    paragraphs: [`Hello ${user.fullName},`, "Someone asked to reset the password of your Alumnest account. Open this link to choose a new one. It works once, for 1 hour:"],
     link: { href: link, label: "Choose a new password" },
     note: "If you didn't ask for this, ignore this mail: your password stays the same.",
   });

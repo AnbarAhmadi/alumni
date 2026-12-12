@@ -8,7 +8,7 @@ import { guardPage } from "@/lib/guard";
 import { adminUpdateJobAction } from "../../actions";
 
 export const metadata: Metadata = {
-  title: "Edit job posting | Admin | Homecoming",
+  title: "Edit job posting | Admin | Alumnest",
 };
 
 // GET /admin/jobs/[id]/edit (Week 10): the edit form of one posting, owner included.

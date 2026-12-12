@@ -30,7 +30,7 @@ const ERROR_LABELS = {
 // Plain words for the website (BRAND.md Voice).
 function plainError(field: string, message: string) {
   if (field === "currentPassword" && message.endsWith("is wrong.")) return "Your current password is wrong.";
-  if (field === "confirmPassword") return "The new passwords don't match.";
+  if (field === "confirmPassword" && !message.includes("null character")) return "The new passwords don't match.";
   if (field === "graduationYear" && message.includes("not allowed")) return "Only graduates have a graduation year.";
   return friendlyError(message, ERROR_LABELS);
 }

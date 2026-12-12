@@ -10,7 +10,7 @@ import { guardPage } from "@/lib/guard";
 import { withdrawApplicationAction } from "../actions";
 
 export const metadata: Metadata = {
-  title: "My applications | Homecoming",
+  title: "My applications | Alumnest",
 };
 
 const STATUS_LABELS: Record<string, string> = { applied: "Applied", reviewed: "Reviewed", hired: "Hired", rejected: "Rejected" };

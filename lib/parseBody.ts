@@ -1,6 +1,8 @@
 // Shared request-body parser for the user controllers.
 // Accepts JSON, multipart/form-data and application/x-www-form-urlencoded and
 // returns one plain object. Any "id" is dropped: the id always comes from the URL.
+// Text with a null character is refused with a 400 (lib/nullChar.ts).
+import { nullCharFields, nullCharMessage } from "./nullChar";
 
 export class BodyParseError extends Error {
   status: number;
@@ -32,8 +34,15 @@ export function formDataToObject(form: FormData): Record<string, unknown> {
   return data;
 }
 
-// Throws BodyParseError (400 or 415) when the body can't be read.
+// Throws BodyParseError (400 or 415) when the body can't be read or holds a null character.
 export async function parseBody(request: Request): Promise<Record<string, unknown>> {
+  const data = await readBody(request);
+  const [field] = nullCharFields(data);
+  if (field !== undefined) throw new BodyParseError(nullCharMessage(field));
+  return data;
+}
+
+async function readBody(request: Request): Promise<Record<string, unknown>> {
   const mediaType = (request.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
 
   if (mediaType === "application/json") {

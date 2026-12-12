@@ -16,7 +16,7 @@ const FIELDS = [
 ] as const;
 
 const ERROR_LABELS = { to: "Recipient", subject: "Subject", message: "Message" };
-const DEFAULTS = { subject: "Homecoming test mail", message: "Hello! This is a test mail from Homecoming." };
+const DEFAULTS = { subject: "Alumnest test mail", message: "Hello! This is a test mail from Alumnest." };
 
 // The test mail form of /admin/mail (Week 11): labels above the fields, an error under its
 // field, and the result (sent, or a short reason) under the form.

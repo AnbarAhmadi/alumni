@@ -1,5 +1,6 @@
 {
-  "name": "alumni-tracking-system",
+  "name": "alumnest",
+  "description": "Alumnest: Stay connected after graduation",
   "version": "0.1.0",
   "private": true,
   "scripts": {

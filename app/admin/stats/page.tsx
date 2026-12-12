@@ -6,7 +6,7 @@ import StatBars from "@/components/StatBars";
 import { guardPage } from "@/lib/guard";
 
 export const metadata: Metadata = {
-  title: "Statistics | Admin | Homecoming",
+  title: "Statistics | Admin | Alumnest",
 };
 
 // GET /admin/stats (Week 11, ddd.md Statistics): where the graduates are, as totals and bar

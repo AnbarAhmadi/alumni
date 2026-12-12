@@ -5,7 +5,7 @@ import * as GoogleAuthController from "@/controllers/GoogleAuthController";
 import { cancelGoogleAction, completeGoogleAction } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Complete your profile | Homecoming",
+  title: "Complete your profile | Alumnest",
 };
 
 // GET /login/google/complete (Week 11, ddd.md Login with Google): the last step for a person
@@ -19,7 +19,7 @@ export default async function GoogleCompletePage() {
     <div className="stack reading">
       <section aria-labelledby="complete-title">
         <h1 id="complete-title">Complete your profile</h1>
-        <p className="meta">One more step to create your Homecoming account with Google.</p>
+        <p className="meta">One more step to create your Alumnest account with Google.</p>
         <div className="card">
           <RegisterForm
             action={completeGoogleAction}

@@ -8,7 +8,7 @@ const html = `<!doctype html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>API documentation | Homecoming</title>
+    <title>API documentation | Alumnest</title>
     <link rel="stylesheet" href="${SWAGGER_UI}/swagger-ui.css" />
   </head>
   <body>

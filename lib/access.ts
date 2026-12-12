@@ -175,8 +175,8 @@ export function pageRule(pathname: string): Rule {
 export function safeNext(next: unknown): string | null {
   if (typeof next !== "string" || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return null;
   if (/[\u0000-\u001f\\]/.test(next)) return null;
-  const url = new URL(next, "http://homecoming.invalid");
-  if (url.origin !== "http://homecoming.invalid" || url.pathname.startsWith("/login")) return null;
+  const url = new URL(next, "http://alumnest.invalid");
+  if (url.origin !== "http://alumnest.invalid" || url.pathname.startsWith("/login")) return null;
   return url.pathname + url.search + url.hash;
 }
 

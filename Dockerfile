@@ -1,4 +1,4 @@
-# Production image for Homecoming (ddd.md Deployment). Used by Coolify (Dockerfile build pack,
+# Production image for Alumnest (ddd.md Deployment). Used by Coolify (Dockerfile build pack,
 # Traefik in front) and by `docker compose up` for local development.
 #
 # Multi-stage: 1. deps (npm ci)  2. builder (prisma generate + next build, "standalone" output)
@@ -30,7 +30,7 @@ COPY package-lock.json ./
 RUN node -e "const p = require('./package-lock.json').packages; \
 const names = ['prisma', '@prisma/client', '@prisma/adapter-pg', '@faker-js/faker', 'bcryptjs']; \
 const dependencies = Object.fromEntries(names.map((n) => [n, p['node_modules/' + n].version])); \
-require('fs').writeFileSync('package.json', JSON.stringify({ name: 'homecoming-start-tools', private: true, dependencies }));" \
+require('fs').writeFileSync('package.json', JSON.stringify({ name: 'alumnest-start-tools', private: true, dependencies }));" \
  && rm package-lock.json \
  && npm install --omit=dev --no-audit --no-fund \
  && npm cache clean --force
@@ -38,6 +38,8 @@ require('fs').writeFileSync('package.json', JSON.stringify({ name: 'homecoming-s
 # 4. Run: the standalone server, its static files and public/, plus the tools in /app/tools
 FROM node:24-alpine AS runner
 WORKDIR /app
+LABEL org.opencontainers.image.title="Alumnest" \
+      org.opencontainers.image.description="Stay connected after graduation"
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     CHECKPOINT_DISABLE=1 \

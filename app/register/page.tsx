@@ -6,7 +6,7 @@ import * as GoogleAuthController from "@/controllers/GoogleAuthController";
 import { registerAction } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Register | Homecoming",
+  title: "Register | Alumnest",
 };
 
 // GET /register (Week 10): the register form. It posts back to this page (registerAction),

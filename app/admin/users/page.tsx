@@ -7,7 +7,7 @@ import { guardPage } from "@/lib/guard";
 import { adminDeleteUserAction, changeRoleAction } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Users | Admin | Homecoming",
+  title: "Users | Admin | Alumnest",
 };
 
 // Plain words for the result of a form, shown at the top of the page.

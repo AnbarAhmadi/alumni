@@ -19,7 +19,7 @@ export const LIMITS = {
 export type LimitKind = keyof typeof LIMITS;
 
 type Entry = { hits: number[]; blockedUntil: number };
-const store: Map<string, Entry> = ((globalThis as { __homecomingRateLimit?: Map<string, Entry> }).__homecomingRateLimit ??= new Map());
+const store: Map<string, Entry> = ((globalThis as { __alumnestRateLimit?: Map<string, Entry> }).__alumnestRateLimit ??= new Map());
 
 function entryKey(kind: LimitKind, key: string) {
   return `${kind}:${key}`;

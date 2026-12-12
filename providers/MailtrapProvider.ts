@@ -42,7 +42,7 @@ export const MailtrapProvider: MailProvider = {
           subject: message.subject,
           text: message.text,
           html: message.html,
-          category: "Homecoming test",
+          category: "Alumnest test",
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });

@@ -15,6 +15,8 @@ import { secureCookies, siteUrl } from "@/lib/site";
 import * as GoogleAuthService from "@/services/GoogleAuthService";
 import { welcomeAfterAnswer } from "./welcomeMail";
 
+// The three cookie names keep the old product name "homecoming" on purpose: renaming them
+// would invalidate Google sign-ins that are in progress.
 const STATE_COOKIE = "homecoming_google_state";
 const NEXT_COOKIE = "homecoming_google_next";
 const PENDING_COOKIE = "homecoming_google_pending";

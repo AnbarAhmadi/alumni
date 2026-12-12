@@ -9,10 +9,10 @@ import { can } from "@/lib/access";
 import { guardPage, viewerOf } from "@/lib/guard";
 import { deleteAnnouncementAction } from "../actions";
 
-// The tab title: "<title> | Homecoming", or the 404 title if there is no such record.
+// The tab title: "<title> | Alumnest", or the 404 title if there is no such record.
 export async function generateMetadata({ params }: PageProps<"/announcements/[id]">): Promise<Metadata> {
   const { ok, data } = await AnnouncementController.show((await params).id);
-  return { title: ok && data ? `${data.title} | Homecoming` : "Page not found | Homecoming" };
+  return { title: ok && data ? `${data.title} | Alumnest` : "Page not found | Alumnest" };
 }
 
 // GET /announcements/[id]: one announcement (Read). Delete posts back to this page.

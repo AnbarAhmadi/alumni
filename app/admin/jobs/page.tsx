@@ -11,7 +11,7 @@ import { guardPage } from "@/lib/guard";
 import { adminCreateJobAction, adminDeleteJobAction } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Job postings | Admin | Homecoming",
+  title: "Job postings | Admin | Alumnest",
 };
 
 // GET /admin/jobs (Week 10): every job posting with its owner, newest first, with Edit and

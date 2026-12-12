@@ -13,7 +13,7 @@ import { guardPage, viewerOf } from "@/lib/guard";
 import { createUserAction, deleteUserAction } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Alumni directory | Homecoming",
+  title: "Alumni directory | Alumnest",
 };
 
 // GET /users: the alumni directory (Week 11, ddd.md Alumni directory): search, filters, sort

@@ -8,7 +8,7 @@ import { guardPage } from "@/lib/guard";
 import { adminSendTestMailAction } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Mail | Admin | Homecoming",
+  title: "Mail | Admin | Alumnest",
 };
 
 // GET /admin/mail (Week 11): send a test mail through MailService (Mailtrap's sandbox).

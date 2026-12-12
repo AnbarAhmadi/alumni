@@ -7,7 +7,7 @@ import * as GoogleAuthController from "@/controllers/GoogleAuthController";
 import { loginAction } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Log in | Homecoming",
+  title: "Log in | Alumnest",
 };
 
 // GET /login (Week 10): the login form. It posts back to this page (loginAction); a
@@ -25,7 +25,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <section aria-labelledby="login-title">
         <h1 id="login-title">Log in</h1>
         <p className="meta">
-          {next ? "Log in to see that page." : "Use the email and password of your Homecoming account."}
+          {next ? "Log in to see that page." : "Use the email and password of your Alumnest account."}
         </p>
         {google && (
           <p className="notice notice-blocked" role="alert">

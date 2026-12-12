@@ -8,7 +8,7 @@ import { guardPage, viewerOf } from "@/lib/guard";
 import { createAnnouncementAction, deleteAnnouncementAction } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Announcements | Homecoming",
+  title: "Announcements | Alumnest",
 };
 
 // GET /announcements: the list, newest first (Read). The form below posts back to /announcements (Create).

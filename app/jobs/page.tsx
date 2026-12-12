@@ -9,7 +9,7 @@ import { guardPage } from "@/lib/guard";
 import { applyToJobAction } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Jobs | Homecoming",
+  title: "Jobs | Alumnest",
 };
 
 // GET /jobs (Week 10): every job posting, newest first (title, company, city, who posted it),

@@ -2,23 +2,23 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "About | Homecoming",
+  title: "About | Alumnest",
 };
 
-// GET /about: what Homecoming is, what works today and who builds it.
+// GET /about: what Alumnest is, what works today and who builds it.
 export default function About() {
   return (
     <article className="reading prose" aria-labelledby="about-title">
-      <h1 id="about-title">About Homecoming</h1>
+      <h1 id="about-title">About Alumnest</h1>
       <p className="lead">
-        Homecoming keeps the Management Information Systems Department at Istanbul University in touch with
+        Alumnest keeps the Management Information Systems Department at Istanbul University in touch with
         its graduates: where they are now, what they do, and how to reach them.
       </p>
 
       <h2>Why it exists</h2>
       <p>
         After graduation, students often drop out of sight. Their details sit in different places, and they
-        go out of date. Homecoming puts them in one place, so the department can stay in touch and current
+        go out of date. Alumnest puts them in one place, so the department can stay in touch and current
         students can find graduates to learn from.
       </p>
 
@@ -41,7 +41,7 @@ export default function About() {
 
       <h2>Who builds it</h2>
       <p>
-        Homecoming is a semester project for the Web Programming course. It builds on the analysis and design
+        Alumnest is a semester project for the Web Programming course. It builds on the analysis and design
         from the System Analysis and Design course, and it grows a little every week.
       </p>
     </article>

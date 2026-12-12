@@ -1,6 +1,7 @@
 // Alumni directory (Week 11, ddd.md Alumni directory): the URL query of /users and
 // GET /api/users, read in one place. No server imports, so pages and components can use it.
 import type { Role } from "@/lib/access";
+import { nullCharMessage } from "@/lib/nullChar";
 
 export const PAGE_SIZE = 10;
 export const Q_MAX = 100;
@@ -41,7 +42,15 @@ export function parseDirectoryQuery(params: Params, mode: "strict" | "lenient"):
     error ??= message;
   };
 
-  const q = read(params, "q");
+  // A value with a null character never reaches the database: ignored on the page, a 400 on the API.
+  const text = (name: string) => {
+    const value = read(params, name);
+    if (!value.includes("\u0000")) return value;
+    wrong(nullCharMessage(name));
+    return "";
+  };
+
+  const q = text("q");
   if (q) {
     if ([...q].length > Q_MAX) {
       if (mode === "strict") wrong(`"q" must be at most ${Q_MAX} characters.`);
@@ -49,30 +58,30 @@ export function parseDirectoryQuery(params: Params, mode: "strict" | "lenient"):
     } else query.q = q;
   }
 
-  const role = read(params, "role");
+  const role = text("role");
   if (role) {
     if (ROLES.includes(role as Role)) query.role = role as Role;
     else wrong(`"role" must be one of: ${ROLES.join(", ")}.`);
   }
 
-  const year = read(params, "graduationYear");
+  const year = text("graduationYear");
   if (year) {
     if (WHOLE.test(year) && Number(year) <= 9999) query.graduationYear = Number(year);
     else wrong('"graduationYear" must be a whole number.');
   }
 
-  const city = read(params, "city");
+  const city = text("city");
   if (city) query.city = city;
-  const sector = read(params, "sector");
+  const sector = text("sector");
   if (sector) query.sector = sector;
 
-  const sort = read(params, "sort");
+  const sort = text("sort");
   if (sort) {
     if (SORTS.includes(sort as Sort)) query.sort = sort as Sort;
     else wrong('"sort" must be "name" or "year".');
   }
 
-  const page = read(params, "page");
+  const page = text("page");
   if (page) {
     if (WHOLE.test(page) && Number(page) >= 1 && Number(page) <= 1_000_000) query.page = Number(page);
     else wrong('"page" must be a whole number from 1.');

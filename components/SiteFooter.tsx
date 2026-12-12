@@ -7,8 +7,8 @@ export default function SiteFooter() {
     <footer className="site-footer">
       <div className="column footer-grid">
         <div className="footer-brand">
-          <p className="footer-wordmark">Homecoming</p>
-          <p>Where our graduates are now. The alumni platform of the Management Information Systems Department, Istanbul University.</p>
+          <p className="footer-wordmark">Alumnest</p>
+          <p>Stay connected after graduation. The alumni platform of the Management Information Systems Department, Istanbul University.</p>
         </div>
         <nav aria-labelledby="footer-explore">
           <h2 id="footer-explore" className="footer-title">Explore</h2>

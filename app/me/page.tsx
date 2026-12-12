@@ -11,7 +11,7 @@ import { ROLE_LABELS } from "@/lib/navigation";
 import { changeMyPasswordAction, updateMyProfileAction } from "./actions";
 
 export const metadata: Metadata = {
-  title: "My profile | Homecoming",
+  title: "My profile | Alumnest",
 };
 
 // GET /me (Week 10): the logged-in user's own profile, an edit form for their details and

@@ -9,6 +9,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { after } from "next/server";
 import { PasswordResetModel } from "@/models/PasswordReset";
 import { hashNewPassword, RegistrationError, UserModel, type FieldError } from "@/models/User";
+import { nullCharMessage } from "@/lib/nullChar";
 import * as MailService from "./MailService";
 
 const TOKEN_MINUTES = 60;
@@ -37,6 +38,7 @@ export type ForgotResult = { ok: true; code: "accepted"; message: string } | { o
 // neither the answer nor its timing tells whether the account exists.
 export function requestReset(input: { email?: unknown }): ForgotResult {
   const email = typeof input?.email === "string" ? input.email.trim().toLowerCase() : "";
+  if (email.includes("\u0000")) return { ok: false, code: "invalid", error: nullCharMessage("email"), field: "email" };
   if (!email) return { ok: false, code: "invalid", error: '"email" is required.', field: "email" };
   if (!EMAIL.test(email)) return { ok: false, code: "invalid", error: '"email" must be a valid email address.', field: "email" };
 

@@ -6,6 +6,7 @@
 // /users pages and set only by register. role and passwordHash (Week 10) are written
 // by create and register. passwordHash is read only by authenticate, to compare it,
 // and NO function here returns it, so no API answer, page or log can show it.
+import { nullCharFields, nullCharMessage } from "@/lib/nullChar";
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import type { Prisma } from "@/generated/prisma/client.mts";
@@ -69,6 +70,14 @@ export class ValidationError extends Error {
     this.name = "ValidationError";
     this.field = field;
   }
+}
+
+// Refuses text with a null character before anything reaches the database (lib/nullChar.ts).
+// A RegistrationError is a ValidationError, so every caller's error handling shows it: the
+// forms under the field, the API as a 400. Used by every model's validation.
+export function rejectNullChars(input: object): void {
+  const fields = nullCharFields(input);
+  if (fields.length > 0) throw new RegistrationError(fields.map((field) => ({ field, message: nullCharMessage(field) })));
 }
 
 // Thrown when the database refuses a value because it must be unique
@@ -272,6 +281,7 @@ function validate(
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     throw new ValidationError("Request body must be an object.");
   }
+  rejectNullChars(input);
 
   for (const field of required) {
     if (input[field] === undefined) throw new ValidationError(`"${field}" is required.`, field);
@@ -385,6 +395,7 @@ function validateRegistration(input: UserInput, mode: "password" | "google" = "p
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     throw new ValidationError("Request body must be an object.");
   }
+  rejectNullChars(input);
   const errors: FieldError[] = [];
   const fail = (field: string, message: string) => errors.push({ field, message });
   const text = (field: string) => (typeof input[field] === "string" ? (input[field] as string).trim() : "");
@@ -527,6 +538,7 @@ function validateLogin(input: UserInput): { email: string; password: string } {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     throw new ValidationError("Request body must be an object.");
   }
+  rejectNullChars(input);
   const { email, password } = input;
   if (typeof email !== "string" || email.trim() === "") throw new ValidationError('"email" is required.', "email");
   if (typeof password !== "string" || password === "") throw new ValidationError('"password" is required.', "password");
@@ -537,6 +549,7 @@ function validateLogin(input: UserInput): { email: string; password: string } {
 // characters, confirmPassword the same. Returns the bcrypt hash; the password is never stored.
 // Collects every broken rule (RegistrationError), like register.
 export async function hashNewPassword(input: UserInput): Promise<string> {
+  rejectNullChars(input ?? {});
   const errors: FieldError[] = [];
   const { password, confirmPassword } = input ?? {};
   if (typeof password !== "string" || [...password].length < MIN_PASSWORD_LENGTH) {
@@ -838,6 +851,7 @@ export const UserModel = {
   // isAlumni is not changed: it says whether the person graduated, not what they may do.
   async changeRole(id: number, input: UserInput): Promise<UserAccount | null> {
     if (!isValidId(id)) return null;
+    rejectNullChars(input ?? {});
     const role = ROLES.find((r) => r === input?.role);
     if (input?.role === undefined) throw new ValidationError('"role" is required.', "role");
     if (!role) throw new ValidationError('"role" must be ADMIN, ALUMNI or STUDENT.', "role");
@@ -863,6 +877,7 @@ export const UserModel = {
   async updateOwnProfile(id: number, input: UserInput): Promise<UserAccount | null> {
     const current = await this.getAccount(id);
     if (!current) return null;
+    rejectNullChars(input);
     const errors: FieldError[] = [];
     const fail = (field: string, message: string) => errors.push({ field, message });
     const text = (field: string) => (typeof input[field] === "string" ? (input[field] as string).trim() : "");
@@ -898,6 +913,7 @@ export const UserModel = {
   // is never returned. Collects every broken rule (RegistrationError). False if no such user.
   async changePassword(id: number, input: UserInput): Promise<boolean> {
     if (!isValidId(id)) return false;
+    rejectNullChars(input);
     const row = await prisma.user.findUnique({ where: { id }, select: { passwordHash: true } });
     if (!row) return false;
     const errors: FieldError[] = [];

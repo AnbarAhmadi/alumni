@@ -27,6 +27,7 @@ export const CAREER_LABELS: Record<CareerField, string> = {
 export function careerError(field: CareerField, message: string): string {
   const label = CAREER_LABELS[field];
   if (field === "linkedinUrl") return "Enter your LinkedIn address, starting with https://www.linkedin.com/";
+  if (message.includes("null character")) return `${label} can't contain the null character.`;
   if (field === "sector") return "Choose a sector from the list.";
   if (field === "sectorOther" && message.includes("required")) return "Type your sector, or choose one from the list.";
   if (message.includes("at most")) return `${label} can be at most ${CAREER_LIMITS[field as keyof typeof CAREER_LIMITS]} characters.`;

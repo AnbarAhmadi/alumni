@@ -10,7 +10,7 @@ import { guardPage } from "@/lib/guard";
 import { adminChangeApplicationStatusAction, adminDeleteApplicationAction } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Applications | Admin | Homecoming",
+  title: "Applications | Admin | Alumnest",
 };
 
 // The four statuses of ddd.md, with the words the page shows.

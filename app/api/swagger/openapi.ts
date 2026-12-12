@@ -170,7 +170,7 @@ const validationErrors = {
 
 const exampleAnnouncement = {
   id: 1,
-  title: "Welcome to Homecoming",
+  title: "Welcome to Alumnest",
   content: "The MIS department now has one place to stay in touch with its graduates. Please keep your details up to date.",
   author: "MIS Department",
   createdAt: "2026-09-22T09:00:00.000Z",
@@ -275,7 +275,7 @@ function withAccess<T extends Record<string, Record<string, unknown>>>(paths: T)
 export const openApiSpec = {
   openapi: "3.0.3",
   info: {
-    title: "Homecoming API",
+    title: "Alumnest API",
     version: "1.0.0",
     description:
       "Users and announcements are stored in PostgreSQL (through Prisma), so they are kept when the server restarts. " +
@@ -348,7 +348,7 @@ export const openApiSpec = {
         parameters: directoryParams.filter((param) => param.name !== "page"),
         responses: {
           200: {
-            description: "The CSV file (Content-Disposition: attachment; filename=\"homecoming-users-YYYY-MM-DD.csv\"; Cache-Control: no-store).",
+            description: "The CSV file (Content-Disposition: attachment; filename=\"alumnest-users-YYYY-MM-DD.csv\"; Cache-Control: no-store).",
             content: {
               "text/csv": {
                 schema: { type: "string" },
@@ -862,8 +862,8 @@ export const openApiSpec = {
           "with its details; the answer stays short and never contains a setting's value.",
         requestBody: writeBody("MailTestRequest", {
           to: "ayse.yilmaz@example.com",
-          subject: "Homecoming test mail",
-          message: "Hello! This is a test mail from Homecoming.",
+          subject: "Alumnest test mail",
+          message: "Hello! This is a test mail from Alumnest.",
         }),
         responses: {
           200: {
@@ -1195,7 +1195,7 @@ export const openApiSpec = {
         description:
           "title and content are required. author is optional, and is removed if it isn't sent. id and createdAt stay the same.",
         requestBody: writeBody("AnnouncementWrite", {
-          title: "Welcome to the new Homecoming",
+          title: "Welcome to the new Alumnest",
           content: "Please check that your details are still correct.",
         }),
         responses: {
@@ -1203,7 +1203,7 @@ export const openApiSpec = {
             description: "The updated announcement.",
             content: json(ref("Announcement"), {
               id: 1,
-              title: "Welcome to the new Homecoming",
+              title: "Welcome to the new Alumnest",
               content: "Please check that your details are still correct.",
               createdAt: exampleAnnouncement.createdAt,
             }),

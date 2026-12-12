@@ -130,6 +130,7 @@ export async function finish(input: {
 // client secret), so the browser can't change the email or the Google id. Valid 15 minutes.
 
 function signingKey(): Buffer {
+  // The label keeps the old product name on purpose: changing it would invalidate in-flight Google sign-ins.
   return createHmac("sha256", "homecoming-google-pending").update(process.env.GOOGLE_CLIENT_SECRET?.trim() ?? "").digest();
 }
 

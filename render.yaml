@@ -5,7 +5,7 @@
 
 services:
   - type: web
-    name: homecoming-alumni
+    name: alumnest
     runtime: docker
     plan: free
     region: frankfurt
@@ -17,14 +17,14 @@ services:
     envVars:
       - key: DATABASE_URL
         fromDatabase:
-          name: homecoming-db
+          name: alumnest-db
           property: connectionString
       # Fills an EMPTY database with demo data once (never when users exist). In production
       # the fake users get random passwords and there is no demo admin.
       - key: SEED_DEMO
         value: "true"
       # Entered in the Render dashboard (never in this file):
-      - key: APP_URL # the service's https address, e.g. https://homecoming-alumni.onrender.com
+      - key: APP_URL # the service's https address, e.g. https://alumnest.onrender.com
         sync: false
       - key: ADMIN_EMAIL
         sync: false
@@ -42,7 +42,7 @@ services:
         sync: false
 
 databases:
-  - name: homecoming-db
+  - name: alumnest-db
     plan: free
     region: frankfurt
     postgresMajorVersion: "17"

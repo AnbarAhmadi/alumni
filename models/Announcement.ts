@@ -8,7 +8,7 @@
 //   author    -> the table has no author column, so it is never stored and
 //                never returned. It is still validated when sent, as before.
 import { prisma } from "@/lib/prisma";
-import { ValidationError } from "./User";
+import { ValidationError, rejectNullChars } from "./User";
 
 export { ValidationError };
 
@@ -62,6 +62,7 @@ function validate(
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     throw new ValidationError("Request body must be an object.");
   }
+  rejectNullChars(input);
 
   for (const field of required) {
     if (input[field] === undefined) throw new ValidationError(`"${field}" is required.`, field);

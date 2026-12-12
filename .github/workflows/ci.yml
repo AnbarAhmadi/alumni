@@ -45,19 +45,19 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build the Docker image
-        run: docker build -t homecoming:ci .
+        run: docker build -t alumnest:ci .
 
       # Host network: the app reaches the service container on localhost:5432, and the
       # runner reaches the app on localhost:3000.
       - name: Start the app
         run: |
-          docker run -d --name homecoming --network host \
+          docker run -d --name alumnest --network host \
             -e PORT=3000 \
             -e DATABASE_URL=postgresql://ci:ci-test-only@localhost:5432/homecoming \
             -e APP_URL=http://localhost:3000 \
             -e SEED_DEMO=true \
             -e DEMO_PASSWORD=a-test-password-123 \
-            homecoming:ci
+            alumnest:ci
 
       - name: Wait for GET /api/health to return 200
         run: |
@@ -67,7 +67,7 @@ jobs:
               echo "Healthy after about $((i * 2)) seconds: $(curl -s http://localhost:3000/api/health)"
               exit 0
             fi
-            if [ "$(docker inspect -f '{{.State.Running}}' homecoming)" != "true" ]; then
+            if [ "$(docker inspect -f '{{.State.Running}}' alumnest)" != "true" ]; then
               echo "The container stopped before it was healthy."
               break
             fi
@@ -75,9 +75,9 @@ jobs:
           done
           echo "::error::GET /api/health did not return 200 (last status: ${code:-none})."
           echo "----- container logs -----"
-          docker logs homecoming
+          docker logs alumnest
           exit 1
 
       - name: Container logs
         if: always()
-        run: docker logs homecoming || true
+        run: docker logs alumnest || true

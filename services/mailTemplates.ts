@@ -34,7 +34,7 @@ export type MailContent = {
 
 export function renderMail({ heading, paragraphs, appUrl, link, note }: MailContent): { text: string; html: string } {
   const text = [
-    "Homecoming",
+    "Alumnest",
     "",
     heading,
     "",
@@ -42,7 +42,7 @@ export function renderMail({ heading, paragraphs, appUrl, link, note }: MailCont
     ...(link ? [`${link.label}: ${link.href}`, ""] : []),
     ...(note ? [note, ""] : []),
     "--",
-    "Homecoming · where our graduates are now",
+    "Alumnest · Stay connected after graduation",
     appUrl,
   ].join("\n");
 
@@ -70,13 +70,13 @@ export function renderMail({ heading, paragraphs, appUrl, link, note }: MailCont
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.page};">
 <tr><td align="center" style="padding:40px 16px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
-<tr><td style="padding:0 0 24px;font-family:${SERIF};font-size:28px;font-weight:400;letter-spacing:-0.02em;color:${BRAND.navy};">Homecoming</td></tr>
+<tr><td style="padding:0 0 24px;font-family:${SERIF};font-size:28px;font-weight:400;letter-spacing:-0.02em;color:${BRAND.navy};">Alumnest</td></tr>
 <tr><td style="padding:24px;border:1px solid ${BRAND.line};border-top:4px solid ${BRAND.accent};border-radius:12px;background:${BRAND.surface};">
 <h1 style="margin:0 0 16px;font-family:${SERIF};font-size:22px;font-weight:400;letter-spacing:-0.02em;color:${BRAND.navy};">${escapeHtml(heading)}</h1>
 ${body}${button}${note ? `<p style="margin:0;font-family:${SANS};font-size:14px;line-height:1.5;color:${BRAND.muted};">${escapeHtml(note)}</p>` : ""}
 </td></tr>
 <tr><td style="padding:24px 0 0;font-family:${SANS};font-size:14px;color:${BRAND.muted};">
-Homecoming · where our graduates are now<br>
+Alumnest · Stay connected after graduation<br>
 <a href="${escapeHtml(appUrl)}" style="color:${BRAND.accent};font-weight:500;">${escapeHtml(appUrl)}</a>
 </td></tr>
 </table>

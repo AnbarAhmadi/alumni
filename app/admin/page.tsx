@@ -5,7 +5,7 @@ import * as AdminController from "@/controllers/AdminController";
 import { guardPage } from "@/lib/guard";
 
 export const metadata: Metadata = {
-  title: "Admin | Homecoming",
+  title: "Admin | Alumnest",
 };
 
 // The sections of the admin panel (Week 10, parts 1 and 2; Mail and Statistics in Week 11).

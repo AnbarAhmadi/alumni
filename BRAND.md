@@ -1,6 +1,6 @@
 # Brand kit
 
-The brand of Homecoming (Week 9; restyled in Week 11 as "bright editorial"). Every page of the site uses it, through the rules in [DESIGN.md](DESIGN.md). Screenshots from before and after the change are in [docs/design/](docs/design/).
+The brand of Alumnest (Week 9; restyled in Week 11 as "bright editorial"). Every page of the site uses it, through the rules in [DESIGN.md](DESIGN.md). Screenshots from before and after the change are in [docs/design/](docs/design/).
 
 Back to [README.md](README.md)
 
@@ -8,7 +8,7 @@ Back to [README.md](README.md)
 
 ## Name and promise
 
-**Homecoming** · where our graduates are now
+**Alumnest** · Stay connected after graduation
 
 ---
 
@@ -92,7 +92,7 @@ Plain, specific and calm. Say what the page does and what to do next.
 
 ## Mark
 
-The wordmark is the word **Homecoming**, set in the heading font (Source Serif 4, weight 400) in navy (white in the footer). There is no separate logo or icon.
+The wordmark is the word **Alumnest**, set in the heading font (Source Serif 4, weight 400) in navy (white in the footer). There is no separate logo or icon.
 
 ---
 

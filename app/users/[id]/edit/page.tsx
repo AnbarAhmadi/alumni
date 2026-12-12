@@ -7,10 +7,10 @@ import UserForm from "@/components/UserForm";
 import { guardPage, idFrom } from "@/lib/guard";
 import { updateUserAction } from "../../actions";
 
-// The tab title: "Edit user | Homecoming", or the 404 title if there is no such record.
+// The tab title: "Edit user | Alumnest", or the 404 title if there is no such record.
 export async function generateMetadata({ params }: PageProps<"/users/[id]/edit">): Promise<Metadata> {
   const { ok, data } = await UserController.show((await params).id);
-  return { title: ok && data ? "Edit user | Homecoming" : "Page not found | Homecoming" };
+  return { title: ok && data ? "Edit user | Alumnest" : "Page not found | Alumnest" };
 }
 
 // GET /users/[id]/edit: the edit form (Update). It posts back to this page.

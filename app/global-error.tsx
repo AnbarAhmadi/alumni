@@ -27,7 +27,7 @@ export default function GlobalError({ retry }: { error: Error & { digest?: strin
   return (
     <html lang="en" className={`${sourceSerif.variable} ${inter.variable}`}>
       <body>
-        <title>Something went wrong | Homecoming</title>
+        <title>Something went wrong | Alumnest</title>
         <SiteHeader />
         <main id="content" className="page">
           <StatusPage code="500" line="Something went wrong on our side.">

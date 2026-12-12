@@ -3,7 +3,7 @@ import Link from "next/link";
 import StatusPage from "@/components/StatusPage";
 
 export const metadata: Metadata = {
-  title: "No access | Homecoming",
+  title: "No access | Alumnest",
 };
 
 // The 403 page (Week 10), inside the shared layout. Shown with status 403 when a

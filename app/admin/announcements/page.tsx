@@ -11,7 +11,7 @@ import { guardPage } from "@/lib/guard";
 import { adminCreateAnnouncementAction, adminDeleteAnnouncementAction } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Announcements | Admin | Homecoming",
+  title: "Announcements | Admin | Alumnest",
 };
 
 // GET /admin/announcements (Week 10): every announcement, newest first, with Edit and

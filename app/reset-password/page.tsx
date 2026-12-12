@@ -6,7 +6,7 @@ import { ResetPasswordForm } from "@/components/PasswordResetForms";
 import { resetPasswordAction } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Choose a new password | Homecoming",
+  title: "Choose a new password | Alumnest",
   referrer: "no-referrer", // the URL holds the token: never send it to another site
 };
 

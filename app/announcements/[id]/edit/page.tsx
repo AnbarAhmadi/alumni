@@ -7,10 +7,10 @@ import AnnouncementForm from "@/components/AnnouncementForm";
 import { guardPage } from "@/lib/guard";
 import { updateAnnouncementAction } from "../../actions";
 
-// The tab title: "Edit announcement | Homecoming", or the 404 title if there is no such record.
+// The tab title: "Edit announcement | Alumnest", or the 404 title if there is no such record.
 export async function generateMetadata({ params }: PageProps<"/announcements/[id]/edit">): Promise<Metadata> {
   const { ok, data } = await AnnouncementController.show((await params).id);
-  return { title: ok && data ? "Edit announcement | Homecoming" : "Page not found | Homecoming" };
+  return { title: ok && data ? "Edit announcement | Alumnest" : "Page not found | Alumnest" };
 }
 
 // GET /announcements/[id]/edit: the edit form (Update). It posts back to this page.

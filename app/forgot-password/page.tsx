@@ -4,7 +4,7 @@ import { ForgotPasswordForm } from "@/components/PasswordResetForms";
 import { forgotPasswordAction } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Forgot your password? | Homecoming",
+  title: "Forgot your password? | Alumnest",
 };
 
 // GET /forgot-password (Week 11): ask for a reset link. Public (lib/access.ts).

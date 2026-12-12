@@ -3,7 +3,7 @@ import Link from "next/link";
 import StatusPage from "@/components/StatusPage";
 
 export const metadata: Metadata = {
-  title: "Page not found | Homecoming",
+  title: "Page not found | Alumnest",
 };
 
 // The one 404 page of the website, inside the shared layout (header and footer).

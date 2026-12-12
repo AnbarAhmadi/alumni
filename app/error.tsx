@@ -12,7 +12,7 @@ import StatusPage from "@/components/StatusPage";
 export default function ErrorPage({ retry }: { error: Error & { digest?: string }; retry: () => void }) {
   return (
     <>
-      <title>Something went wrong | Homecoming</title>
+      <title>Something went wrong | Alumnest</title>
       <StatusPage code="500" line="Something went wrong on our side.">
         <button type="button" className="button primary" onClick={() => retry()}>
           Try again
