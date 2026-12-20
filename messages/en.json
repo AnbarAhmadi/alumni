@@ -5,6 +5,11 @@
   "common": {
     "skip": "Skip to content"
   },
+  "devNotice": {
+    "banner": "This platform is in development. Some features may change.",
+    "dismiss": "Dismiss this notice",
+    "beta": "Beta"
+  },
   "language": {
     "label": "Language",
     "tr": "Türkçe",
@@ -40,10 +45,11 @@
     "copyright": "© {year} Management Information Systems, Istanbul University"
   },
   "hero": {
-    "eyebrow": "Management Information Systems · Istanbul University",
-    "title": "Stay connected after graduation",
+    "eyebrow": "Istanbul University",
+    "title": "Connecting generations of Istanbul University.",
     "lead": "Users, department news and job postings, in one place.",
     "seeUsers": "See all users",
+    "signUp": "Sign up",
     "readAnnouncements": "Read announcements",
     "prefix": "Find your next",
     "words": [

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
+import * as AuthController from "@/controllers/AuthController";
 import * as HomeController from "@/controllers/HomeController";
 import { formatDay } from "@/components/AnnouncementDetails";
 import CampusSlideshow from "@/components/CampusSlideshow";
@@ -26,7 +27,11 @@ function firstLine(text: string) {
 export default async function Home() {
   // The numbers and lists change at runtime, so render on every request.
   await connection();
-  const [{ ok, data }, members] = await Promise.all([HomeController.overview(), HomeController.memberCounts()]);
+  const [{ ok, data }, members, user] = await Promise.all([
+    HomeController.overview(),
+    HomeController.memberCounts(),
+    AuthController.currentUser(),
+  ]);
   const t = await getTranslations("home");
   const tHero = await getTranslations("hero");
 
@@ -48,7 +53,11 @@ export default async function Home() {
         </h1>
         <p className="lead">{tHero("lead")}</p>
         <div className="button-row">
-          <Link href="/users" className="button primary">{tHero("seeUsers")}</Link>
+          {user ? (
+            <Link href="/users" className="button primary">{tHero("seeUsers")}</Link>
+          ) : (
+            <Link href="/register" className="button primary">{tHero("signUp")}</Link>
+          )}
           <Link href="/announcements" className="button">{tHero("readAnnouncements")}</Link>
         </div>
         <p className="hero-legend">

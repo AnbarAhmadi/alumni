@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { Inter, Source_Serif_4 } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
+import DevBanner from "@/components/DevBanner";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import * as AuthController from "@/controllers/AuthController";
+import { DEV_BANNER_KEY } from "@/lib/dev-banner";
 import { redactSecrets } from "@/lib/redact";
 import "./globals.css";
 
@@ -53,10 +55,20 @@ export default async function RootLayout({
   const messages = await getMessages();
   const t = await getTranslations("common");
   return (
-    <html lang={locale} className={`${sourceSerif.variable} ${inter.variable}`}>
+    // suppressHydrationWarning: the script below may set data-dev-banner on <html> before React starts.
+    <html lang={locale} className={`${sourceSerif.variable} ${inter.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Before the first paint: if the development banner was dismissed earlier, hide it (no flash). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(localStorage.getItem(${JSON.stringify(DEV_BANNER_KEY)})==="1")document.documentElement.dataset.devBanner="off"}catch(e){}`,
+          }}
+        />
+      </head>
       <body>
         <NextIntlClientProvider messages={messages}>
           <a href="#content" className="skip-link">{t("skip")}</a>
+          <DevBanner />
           <SiteHeader user={user} />
           <main id="content" className="page">
             {children}

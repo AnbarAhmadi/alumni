@@ -5,6 +5,11 @@
   "common": {
     "skip": "İçeriğe geç"
   },
+  "devNotice": {
+    "banner": "Bu platform geliştirme aşamasındadır. Bazı özellikler değişebilir.",
+    "dismiss": "Bu bildirimi kapat",
+    "beta": "Beta"
+  },
   "language": {
     "label": "Dil",
     "tr": "Türkçe",
@@ -40,10 +45,11 @@
     "copyright": "© {year} Yönetim Bilişim Sistemleri, İstanbul Üniversitesi"
   },
   "hero": {
-    "eyebrow": "Yönetim Bilişim Sistemleri · İstanbul Üniversitesi",
-    "title": "Mezuniyetten sonra bağlantıda kalın",
+    "eyebrow": "İstanbul Üniversitesi",
+    "title": "İstanbul Üniversitesi'nin nesillerini buluşturuyoruz.",
     "lead": "Kullanıcılar, bölüm haberleri ve iş ilanları, tek yerde.",
     "seeUsers": "Kullanıcıları gör",
+    "signUp": "Kayıt ol",
     "readAnnouncements": "Duyuruları oku",
     "prefix": "Bir sonraki",
     "words": [

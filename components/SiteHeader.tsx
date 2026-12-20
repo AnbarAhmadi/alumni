@@ -39,6 +39,19 @@ const CSS = `
   .lang-option:hover { text-decoration: underline; text-underline-offset: 3px; }
   .lang-option[aria-current="true"] { background: color-mix(in srgb, currentColor 16%, transparent); font-weight: 700; }
   .lang-sep { opacity: 0.5; padding: 0 2px; }
+  /* The "Beta" pill next to the wordmark. */
+  .site-header .beta-pill {
+    flex-shrink: 0;
+    padding: 2px 6px;
+    border: 1px solid #E8737B;
+    border-radius: var(--radius-pill);
+    color: #E8737B;
+    font-size: 0.625rem;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
   html[data-hero-header="over"] .site-header .wordmark,
   html[data-hero-header="over"] .site-header .site-nav a:not([href="/register"]) { color: var(--color-on-dark); }
   html[data-hero-header="over"] .site-header .wordmark-alumni { fill: var(--color-on-dark); }
@@ -147,6 +160,7 @@ const NAV_KEYS: Record<string, string> = {
 export default function SiteHeader({ user }: Props) {
   const viewer = user ? { id: user.id, role: user.role } : null;
   const t = useTranslations("nav");
+  const tn = useTranslations("devNotice");
   const translate = (links: { label: string; href: string }[]) => links.map((link) => ({ ...link, label: t(NAV_KEYS[link.href]) }));
   return (
     <header className="site-header">
@@ -180,6 +194,7 @@ export default function SiteHeader({ user }: Props) {
               ALUMNI
             </text>
           </svg>
+          <span className="beta-pill">{tn("beta")}</span>
         </Link>
         <nav className="site-nav" aria-label="Main">
           <NavLinks links={translate(navFor(viewer))} />
