@@ -1,8 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import type { Role } from "@/lib/access";
 import { accountLinksFor, navFor } from "@/lib/navigation";
 import AccountMenu from "@/components/AccountMenu";
+import LanguageSwitch from "@/components/LanguageSwitch";
+import MobileMenu from "@/components/MobileMenu";
 import NavLinks from "@/components/NavLinks";
 
 type Props = {
@@ -28,9 +31,97 @@ const CSS = `
   .site-header .wordmark,
   .site-header .site-nav a:not([href="/register"]) { color: #111; }
   .site-header .wordmark-alumni { fill: #550001; }
+  /* The TR | EN switch: black like the nav, white over the homepage photo. */
+  .site-header .lang-switch { color: #111; }
+  html[data-hero-header="over"] .site-header .lang-switch { color: var(--color-on-dark); }
+  .lang-switch { display: inline-flex; align-items: center; gap: 2px; font-size: var(--font-size-small); font-weight: 500; }
+  .lang-option { padding: 2px 6px; border: 0; border-radius: var(--radius-pill); background: none; color: inherit; font: inherit; cursor: pointer; }
+  .lang-option:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .lang-option[aria-current="true"] { background: color-mix(in srgb, currentColor 16%, transparent); font-weight: 700; }
+  .lang-sep { opacity: 0.5; padding: 0 2px; }
   html[data-hero-header="over"] .site-header .wordmark,
   html[data-hero-header="over"] .site-header .site-nav a:not([href="/register"]) { color: var(--color-on-dark); }
   html[data-hero-header="over"] .site-header .wordmark-alumni { fill: var(--color-on-dark); }
+  /* Below 1024px: the logo and wordmark on the left, the hamburger on the right, one line.
+     The nav, language switch and account menu move into the drawer (components/MobileMenu.tsx). */
+  .mobile-menu-toggle { display: none; }
+  .site-header .mobile-menu-toggle { color: #111; }
+  html[data-hero-header="over"] .site-header .mobile-menu-toggle { color: var(--color-on-dark); }
+  @media (max-width: 1023px) {
+    .site-header-inner { flex-wrap: nowrap; }
+    .site-header-inner > .site-nav,
+    .site-header-inner > .lang-switch,
+    .site-header-inner > .account-menu { display: none; }
+    .mobile-menu-toggle {
+      display: inline-flex;
+      flex-shrink: 0;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border: 0;
+      border-radius: var(--radius-pill);
+      background: none;
+      cursor: pointer;
+    }
+  }
+  /* The drawer and its backdrop are rendered in <body> (not inside the header), so they are styled here. */
+  .mobile-menu-backdrop { position: fixed; inset: 0; z-index: 60; background: rgb(17 17 17 / 0.4); }
+  .mobile-menu {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 61;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    width: min(88vw, 360px);
+    padding: var(--space-3);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-left: 1px solid var(--color-line);
+    background: var(--color-surface);
+    color: #111;
+  }
+  .mobile-menu-top { display: flex; justify-content: flex-end; }
+  .mobile-menu-close {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: none;
+    color: #111;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .mobile-menu-links,
+  .mobile-menu-account ul { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+  .mobile-menu-links a,
+  .mobile-menu-logout {
+    display: block;
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: #111;
+    font: inherit;
+    font-size: var(--font-size-body);
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .mobile-menu-links a:hover,
+  .mobile-menu-logout:hover { background: var(--color-pale); }
+  .mobile-menu-links a[aria-current="page"] { color: var(--color-accent); font-weight: 600; }
+  .mobile-menu-links a[href="/register"] { background: var(--color-navy); color: var(--color-on-dark); text-align: center; }
+  .mobile-menu-name { margin: 0 0 var(--space-1); padding: 0 var(--space-3); color: var(--color-muted); font-size: var(--font-size-small); }
+  .mobile-menu-account { padding-top: var(--space-3); border-top: 1px solid var(--color-line); }
+  .mobile-menu-lang { padding-top: var(--space-3); border-top: 1px solid var(--color-line); }
+  .mobile-menu .lang-switch { color: #111; }
   @media (prefers-reduced-motion: no-preference) {
     .site-header .wordmark,
     .site-header .site-nav a:not([href="/register"]) { transition: color var(--motion-base) var(--ease); }
@@ -39,8 +130,24 @@ const CSS = `
   }
 `;
 
+// The menu labels are translated by their link (the list in lib/navigation.ts stays the one list).
+const NAV_KEYS: Record<string, string> = {
+  "/": "home",
+  "/about": "about",
+  "/announcements": "announcements",
+  "/users": "users",
+  "/jobs": "jobs",
+  "/me": "myProfile",
+  "/me/applications": "myApplications",
+  "/admin": "admin",
+  "/login": "login",
+  "/register": "register",
+};
+
 export default function SiteHeader({ user }: Props) {
   const viewer = user ? { id: user.id, role: user.role } : null;
+  const t = useTranslations("nav");
+  const translate = (links: { label: string; href: string }[]) => links.map((link) => ({ ...link, label: t(NAV_KEYS[link.href]) }));
   return (
     <header className="site-header">
       <style>{CSS}</style>
@@ -75,9 +182,14 @@ export default function SiteHeader({ user }: Props) {
           </svg>
         </Link>
         <nav className="site-nav" aria-label="Main">
-          <NavLinks links={navFor(viewer)} />
+          <NavLinks links={translate(navFor(viewer))} />
         </nav>
-        {user && <AccountMenu name={user.fullName} links={accountLinksFor(viewer)} />}
+        <LanguageSwitch />
+        {user && <AccountMenu name={user.fullName} links={translate(accountLinksFor(viewer))} />}
+        <MobileMenu
+          links={translate(navFor(viewer))}
+          account={user ? { name: user.fullName, links: translate(accountLinksFor(viewer)) } : null}
+        />
       </div>
     </header>
   );

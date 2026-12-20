@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import Image from "next/image";
+import { useTranslations } from "next-intl";
 
 // The homepage hero's background: campus photos that crossfade with a slow zoom, under a dark
 // overlay, with a small photo credit. CSS only, no script and no library. Put it first inside
@@ -19,7 +20,6 @@ const OVERLAY = [
   "linear-gradient(to bottom, color-mix(in srgb, black 35%, transparent), transparent 140px)",
   "radial-gradient(ellipse 110% 120% at 0% 100%, color-mix(in srgb, black 65%, transparent) 0%, color-mix(in srgb, black 35%, transparent) 50%, color-mix(in srgb, black 15%, transparent) 100%)",
 ].join(", ");
-const CREDIT = "Photos: İÜ SKS";
 
 const PHOTOS = Array.from({ length: PHOTO_COUNT }, (_, i) => `/campus/campus-${i + 1}.webp`);
 
@@ -165,6 +165,7 @@ const CSS = `
 // needed (loading="lazy"). The files are already optimised WebP, so Next's image optimizer is
 // switched off (unoptimized) and they are served as they are.
 export default function CampusSlideshow() {
+  const t = useTranslations("hero");
   return (
     <>
       <style>{CSS}</style>
@@ -175,7 +176,7 @@ export default function CampusSlideshow() {
           </div>
         ))}
       </div>
-      <p className="campus-credit">{CREDIT}</p>
+      <p className="campus-credit">{t("credit")}</p>
     </>
   );
 }

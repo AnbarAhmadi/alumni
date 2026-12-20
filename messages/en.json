@@ -1,0 +1,174 @@
+{
+  "meta": {
+    "home": "Home | Alumnest"
+  },
+  "common": {
+    "skip": "Skip to content"
+  },
+  "language": {
+    "label": "Language",
+    "tr": "Türkçe",
+    "en": "English"
+  },
+  "nav": {
+    "home": "Home",
+    "about": "About",
+    "announcements": "Announcements",
+    "users": "Users",
+    "jobs": "Jobs & Internships",
+    "myProfile": "My profile",
+    "myApplications": "My applications",
+    "admin": "Admin",
+    "login": "Log in",
+    "register": "Register"
+  },
+  "account": {
+    "menuFor": "Account menu for ",
+    "logout": "Log out"
+  },
+  "footer": {
+    "tagline": "Stay connected after graduation. The alumni platform of the Management Information Systems Department, Istanbul University.",
+    "explore": "Explore",
+    "help": "Help",
+    "home": "Home",
+    "about": "About",
+    "announcements": "Announcements",
+    "jobs": "Jobs & Internships",
+    "questions": "Questions",
+    "forgotPassword": "Forgot your password?",
+    "apiReference": "API reference",
+    "copyright": "© {year} Management Information Systems, Istanbul University"
+  },
+  "hero": {
+    "eyebrow": "Management Information Systems · Istanbul University",
+    "title": "Stay connected after graduation",
+    "lead": "Users, department news and job postings, in one place.",
+    "seeUsers": "See all users",
+    "readAnnouncements": "Read announcements",
+    "prefix": "Find your next",
+    "words": [
+      "mentor",
+      "career",
+      "opportunity",
+      "friend"
+    ],
+    "srText": "Find your next mentor, career, opportunity or friend.",
+    "legendAlumni": "Alumni",
+    "legendStudents": "Students",
+    "legendNote": "— each dot is a member of the network",
+    "credit": "Photos: İÜ SKS"
+  },
+  "stats": {
+    "label": "Alumnest in numbers",
+    "users": "Users",
+    "announcements": "Announcements",
+    "jobPostings": "Job postings"
+  },
+  "home": {
+    "announcementsTitle": "Latest announcements",
+    "announcementsText": "News from the department: events, deadlines and changes, newest first.",
+    "allAnnouncements": "All announcements",
+    "noAnnouncements": "No announcements yet. Post the first one.",
+    "postAnnouncement": "Post an announcement",
+    "jobsTitle": "Latest job postings",
+    "jobsText": "Openings shared with our graduates and students. Log in to apply.",
+    "seeAllJobs": "See all jobs",
+    "noJobs": "No postings yet.",
+    "unavailable": "We can't show the latest numbers right now. Please try again later.",
+    "questionsTitle": "Questions",
+    "questions": [
+      {
+        "q": "Who is Alumnest for?",
+        "a": "Graduates and current students of the Management Information Systems Department at Istanbul University."
+      },
+      {
+        "q": "How do I create an account?",
+        "a": "Register with your email and a password, or log in with Google. Choose Alumni or Student; graduates also add their graduation year."
+      },
+      {
+        "q": "Who can see the list of users?",
+        "a": "Only people who are logged in. Announcements are open to everyone."
+      },
+      {
+        "q": "I forgot my password. What now?",
+        "a": "Use “Forgot your password?” on the log-in page. We send you a link that works once, for one hour."
+      },
+      {
+        "q": "How do job postings work?",
+        "a": "Postings are added from the admin panel. When you are logged in, you can apply to a posting from the Jobs page and follow your applications."
+      },
+      {
+        "q": "What comes next?",
+        "a": "An alumni directory with search, richer profiles, mentorship, events, careers and contact pages."
+      }
+    ]
+  },
+  "announcements": {
+    "title": "Announcements",
+    "pageTitle": "Announcements | Alumnest",
+    "itemTitle": "{title} | Alumnest",
+    "notFoundTitle": "Page not found | Alumnest",
+    "count": "{count, plural, one {# announcement.} other {# announcements.}}",
+    "post": "Post an announcement",
+    "postSubmit": "Post announcement",
+    "empty": "No announcements yet.",
+    "emptyFirst": "No announcements yet. Post the first one.",
+    "added": "Added “{title}”.",
+    "posted": "Posted",
+    "readMore": "Read more",
+    "readMoreFor": ": {title}",
+    "edit": "Edit",
+    "editFor": " {title}",
+    "allAnnouncements": "All announcements",
+    "backToAnnouncement": "Back to the announcement",
+    "changesSaved": "Changes saved.",
+    "editTitle": "Edit announcement",
+    "editPageTitle": "Edit announcement | Alumnest",
+    "editHint": "Only the fields you change are updated; empty fields keep their current value.",
+    "saveChanges": "Save changes",
+    "saving": "Saving…",
+    "form": {
+      "title": "Title",
+      "content": "Content",
+      "author": "Author (optional)",
+      "errorTitle": "Title",
+      "errorContent": "Content",
+      "errorAuthor": "Author"
+    }
+  },
+  "jobs": {
+    "title": "Jobs & Internships",
+    "pageTitle": "Jobs & Internships | Alumnest",
+    "summary": "{count, plural, one {# posting} other {# postings}} from our graduates, newest first.",
+    "summaryFiltered": "Showing {count} of {total} postings, newest first.",
+    "myApplications": "My applications",
+    "empty": "No postings yet.",
+    "noMatches": "No postings match these filters.",
+    "applied": "You applied to “{title}”. It is on My applications.",
+    "alreadyNamed": "You have already applied to “{title}”. Nothing was changed.",
+    "already": "You have already applied to this posting. Nothing was changed.",
+    "missing": "That posting doesn't exist any more.",
+    "table": {
+      "title": "Title",
+      "company": "Company",
+      "city": "City",
+      "postedBy": "Posted by",
+      "apply": "Apply",
+      "applyFor": ": {title} at {company}",
+      "appliedButton": "Applied"
+    },
+    "filters": {
+      "button": "Filters",
+      "type": "Type",
+      "typeAll": "All",
+      "typeJob": "Job",
+      "typeInternship": "Internship",
+      "company": "Company",
+      "companyAll": "All companies",
+      "city": "City",
+      "cityAll": "All cities",
+      "submit": "Show results",
+      "clear": "Clear filters"
+    }
+  }
+}

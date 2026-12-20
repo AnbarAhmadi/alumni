@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { logoutAction } from "@/app/login/actions";
 import { currentHref, type NavLink } from "@/lib/navigation";
 
@@ -12,6 +13,7 @@ import { currentHref, type NavLink } from "@/lib/navigation";
 // Escape (focus back on the name), a click outside, focus leaving it, choosing an item and
 // a page change. On a phone it opens inside the header (globals.css .account-menu).
 export default function AccountMenu({ name, links }: { name: string; links: NavLink[] }) {
+  const t = useTranslations("account");
   const menu = useRef<HTMLDetailsElement>(null);
   const pathname = usePathname();
   const current = currentHref(pathname, links);
@@ -53,7 +55,7 @@ export default function AccountMenu({ name, links }: { name: string; links: NavL
       }}
     >
       <summary className="account-menu-button">
-        <span className="visually-hidden">Account menu for </span>
+        <span className="visually-hidden">{t("menuFor")}</span>
         {name}
         <svg className="account-menu-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
           <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -71,7 +73,7 @@ export default function AccountMenu({ name, links }: { name: string; links: NavL
           <li>
             {/* A POST form, not a link, so a prefetch or a crawler can never log anyone out. */}
             <form action={logoutAction}>
-              <button type="submit" className="account-menu-logout">Log out</button>
+              <button type="submit" className="account-menu-logout">{t("logout")}</button>
             </form>
           </li>
         </ul>

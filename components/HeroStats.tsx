@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { animate, inView } from "motion";
+import { useTranslations } from "next-intl";
 
 // Three numbers right under the hero that count up from 0, once, when they scroll into view:
 // the real counts of users, announcements and job postings, passed in by app/page.tsx (a 0
@@ -63,13 +64,14 @@ type Counts = { users: number; announcements: number; jobPostings: number };
 
 // Uses the site's .stats / .stat look (white cards, serif numerals, small labels).
 export default function HeroStats({ users, announcements, jobPostings }: Counts) {
+  const t = useTranslations("stats");
   const stats = [
-    { label: "Users", value: users },
-    { label: "Announcements", value: announcements },
-    { label: "Job postings", value: jobPostings },
+    { label: t("users"), value: users },
+    { label: t("announcements"), value: announcements },
+    { label: t("jobPostings"), value: jobPostings },
   ];
   return (
-    <section aria-label="Alumnest in numbers" style={{ width: "100%", maxWidth: "var(--reading-width)", margin: "0 auto" }}>
+    <section aria-label={t("label")} style={{ width: "100%", maxWidth: "var(--reading-width)", margin: "0 auto" }}>
       <dl className="stats" style={{ textAlign: "center" }}>
         {stats.map((stat) => (
           <div className="stat" key={stat.label}>

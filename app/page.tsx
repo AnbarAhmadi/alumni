@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
+import { getTranslations } from "next-intl/server";
 import * as HomeController from "@/controllers/HomeController";
 import { formatDay } from "@/components/AnnouncementDetails";
 import CampusSlideshow from "@/components/CampusSlideshow";
@@ -10,42 +11,15 @@ import HeroStats from "@/components/HeroStats";
 import NetworkBackground from "@/components/NetworkBackground";
 import RotatingWord from "@/components/RotatingWord";
 
-export const metadata: Metadata = {
-  title: "Home | Alumnest",
-};
+// The page title follows the language (Week 12).
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("meta"))("home") };
+}
 
 // The first line of a message (the card cuts it with "…" if it is longer than one line).
 function firstLine(text: string) {
   return text.split("\n").find((line) => line.trim() !== "")?.trim() ?? "";
 }
-
-// The homepage questions: plain answers about what the site does today.
-const QUESTIONS = [
-  {
-    q: "Who is Alumnest for?",
-    a: "Graduates and current students of the Management Information Systems Department at Istanbul University.",
-  },
-  {
-    q: "How do I create an account?",
-    a: "Register with your email and a password, or log in with Google. Choose Alumni or Student; graduates also add their graduation year.",
-  },
-  {
-    q: "Who can see the list of users?",
-    a: "Only people who are logged in. Announcements are open to everyone.",
-  },
-  {
-    q: "I forgot my password. What now?",
-    a: "Use “Forgot your password?” on the log-in page. We send you a link that works once, for one hour.",
-  },
-  {
-    q: "How do job postings work?",
-    a: "Postings are added from the admin panel. When you are logged in, you can apply to a posting from the Jobs page and follow your applications.",
-  },
-  {
-    q: "What comes next?",
-    a: "An alumni directory with search, richer profiles, mentorship, events, careers and contact pages.",
-  },
-];
 
 // GET /: a centred hero, feature sections with real numbers and the newest announcements and
 // job postings from the database, and the questions. Read-only: the page never changes anything.
@@ -53,6 +27,8 @@ export default async function Home() {
   // The numbers and lists change at runtime, so render on every request.
   await connection();
   const [{ ok, data }, members] = await Promise.all([HomeController.overview(), HomeController.memberCounts()]);
+  const t = await getTranslations("home");
+  const tHero = await getTranslations("hero");
 
   return (
     <>
@@ -65,19 +41,19 @@ export default async function Home() {
         <CampusSlideshow />
         <HeaderOffset />
         <NetworkBackground alumni={members?.alumni ?? 0} others={members?.others ?? 0} />
-        <p className="eyebrow">Management Information Systems · Istanbul University</p>
+        <p className="eyebrow">{tHero("eyebrow")}</p>
         <h1 id="home-title">
-          Stay connected after graduation
+          {tHero("title")}
           <RotatingWord />
         </h1>
-        <p className="lead">Users, department news and job postings, in one place.</p>
+        <p className="lead">{tHero("lead")}</p>
         <div className="button-row">
-          <Link href="/users" className="button primary">See all users</Link>
-          <Link href="/announcements" className="button">Read announcements</Link>
+          <Link href="/users" className="button primary">{tHero("seeUsers")}</Link>
+          <Link href="/announcements" className="button">{tHero("readAnnouncements")}</Link>
         </div>
         <p className="hero-legend">
-          <span aria-hidden="true" style={{ color: "#E8737B" }}>●</span> Alumni{" "}
-          <span aria-hidden="true" style={{ color: "#FFFFFF" }}>●</span> Students — each dot is a member of the network
+          <span aria-hidden="true" style={{ color: "#E8737B" }}>●</span> {tHero("legendAlumni")}{" "}
+          <span aria-hidden="true" style={{ color: "#FFFFFF" }}>●</span> {tHero("legendStudents")} {tHero("legendNote")}
         </p>
       </section>
 
@@ -87,17 +63,17 @@ export default async function Home() {
         <>
           <section className="feature home-section" aria-labelledby="latest-announcements-title">
             <div className="feature-text">
-              <h2 id="latest-announcements-title" className="home-section-title">Latest announcements</h2>
-              <p>News from the department: events, deadlines and changes, newest first.</p>
+              <h2 id="latest-announcements-title" className="home-section-title">{t("announcementsTitle")}</h2>
+              <p>{t("announcementsText")}</p>
               <Link href="/announcements" className="text-link">
-                All announcements<span aria-hidden="true"> →</span>
+                {t("allAnnouncements")}<span aria-hidden="true"> →</span>
               </Link>
             </div>
             <div className="feature-card">
               {data.latestAnnouncements.length === 0 ? (
                 <EmptyState
-                  message="No announcements yet. Post the first one."
-                  action={{ href: "/announcements#new-announcement", label: "Post an announcement" }}
+                  message={t("noAnnouncements")}
+                  action={{ href: "/announcements#new-announcement", label: t("postAnnouncement") }}
                 />
               ) : (
                 <ul className="feature-list">
@@ -119,15 +95,15 @@ export default async function Home() {
 
           <section className="feature home-section" aria-labelledby="latest-jobs-title">
             <div className="feature-text">
-              <h2 id="latest-jobs-title" className="home-section-title">Latest job postings</h2>
-              <p>Openings shared with our graduates and students. Log in to apply.</p>
+              <h2 id="latest-jobs-title" className="home-section-title">{t("jobsTitle")}</h2>
+              <p>{t("jobsText")}</p>
               <Link href="/jobs" className="text-link">
-                See all jobs<span aria-hidden="true"> →</span>
+                {t("seeAllJobs")}<span aria-hidden="true"> →</span>
               </Link>
             </div>
             <div className="feature-card dark">
               {data.latestJobPostings.length === 0 ? (
-                <p className="feature-list-meta">No postings yet.</p>
+                <p className="feature-list-meta">{t("noJobs")}</p>
               ) : (
                 <ul className="feature-list">
                   {data.latestJobPostings.map((job) => (
@@ -142,13 +118,13 @@ export default async function Home() {
           </section>
         </>
       ) : (
-        <p className="notice" role="status">We can&apos;t show the latest numbers right now. Please try again later.</p>
+        <p className="notice" role="status">{t("unavailable")}</p>
       )}
 
       <section id="questions" className="home-section" aria-labelledby="questions-title">
-        <h2 id="questions-title" className="home-section-title">Questions</h2>
+        <h2 id="questions-title" className="home-section-title">{t("questionsTitle")}</h2>
         <div className="faq-list">
-          {QUESTIONS.map(({ q, a }) => (
+          {(t.raw("questions") as { q: string; a: string }[]).map(({ q, a }) => (
             <details key={q} className="faq-item">
               <summary>{q}</summary>
               <p>{a}</p>

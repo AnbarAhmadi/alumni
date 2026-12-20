@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useId } from "react";
+import { useTranslations } from "next-intl";
 import type { Announcement } from "@/models/Announcement";
 import type { UserFormState } from "./UserForm";
 import { friendlyError } from "./friendlyError";
@@ -15,20 +16,23 @@ type Props = {
 };
 
 const FIELDS = [
-  { name: "title", label: "Title", required: true, multiline: false },
-  { name: "content", label: "Content", required: true, multiline: true },
-  { name: "author", label: "Author (optional)", required: false, multiline: false },
+  { name: "title", key: "title", required: true, multiline: false },
+  { name: "content", key: "content", required: true, multiline: true },
+  { name: "author", key: "author", required: false, multiline: false },
 ] as const;
-
-// The names used in error messages ("Title is required."); the API keeps its own messages.
-const ERROR_LABELS = { title: "Title", content: "Content", author: "Author" };
 
 // Create and edit form. Each label is above its field, and an error is shown right
 // under the field it is about (styles in globals.css: .field, .form-error).
 export default function AnnouncementForm({ action, announcement, submitLabel }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
   const formId = useId();
-  const error = state.error && friendlyError(state.error, ERROR_LABELS);
+  const t = useTranslations("announcements");
+  // The names used in error messages ("Title is required."); the API keeps its own messages.
+  const error = state.error && friendlyError(state.error, {
+    title: t("form.errorTitle"),
+    content: t("form.errorContent"),
+    author: t("form.errorAuthor"),
+  });
 
   const valueOf = (name: (typeof FIELDS)[number]["name"]) =>
     state.values?.[name] ?? announcement?.[name] ?? "";
@@ -49,7 +53,7 @@ export default function AnnouncementForm({ action, announcement, submitLabel }: 
         };
         return (
           <div key={field.name} className={invalid ? "field invalid" : "field"}>
-            <label htmlFor={inputId}>{field.label}</label>
+            <label htmlFor={inputId}>{t(`form.${field.key}`)}</label>
             {field.multiline ? <textarea {...common} rows={8} /> : <input {...common} type="text" />}
             {invalid && (
               <p id={errorId} className="form-error" role="alert">
@@ -68,7 +72,7 @@ export default function AnnouncementForm({ action, announcement, submitLabel }: 
       )}
 
       <button type="submit" className="button primary" disabled={pending}>
-        {pending ? "Saving…" : submitLabel}
+        {pending ? t("saving") : submitLabel}
       </button>
     </form>
   );

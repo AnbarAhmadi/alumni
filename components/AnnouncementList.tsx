@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getLocale, getTranslations } from "next-intl/server";
 import type { Announcement } from "@/models/Announcement";
 import { can, type Viewer } from "@/lib/access";
 import DeleteAnnouncementButton from "./DeleteAnnouncementButton";
@@ -19,16 +20,18 @@ function newestFirst(a: Announcement, b: Announcement) {
 }
 
 // The announcements as cards: date badge, title, two lines of the message, "Read more".
-export default function AnnouncementList({ announcements, highlightId, deleteAction, viewer }: Props) {
+export default async function AnnouncementList({ announcements, highlightId, deleteAction, viewer }: Props) {
+  const t = await getTranslations("announcements");
+  const locale = await getLocale();
   const isEditor = can("form updateAnnouncement", viewer);
   if (announcements.length === 0) {
     return can("form createAnnouncement", viewer) ? (
       <EmptyState
-        message="No announcements yet. Post the first one."
-        action={{ href: "#new-announcement", label: "Post an announcement" }}
+        message={t("emptyFirst")}
+        action={{ href: "#new-announcement", label: t("post") }}
       />
     ) : (
-      <EmptyState message="No announcements yet." />
+      <EmptyState message={t("empty")} />
     );
   }
 
@@ -39,7 +42,7 @@ export default function AnnouncementList({ announcements, highlightId, deleteAct
     <>
       {created && (
         <p className="notice" role="status">
-          Added &ldquo;{created.title}&rdquo;.
+          {t("added", { title: created.title })}
         </p>
       )}
       <ul className="card-list">
@@ -53,7 +56,7 @@ export default function AnnouncementList({ announcements, highlightId, deleteAct
                 aria-labelledby={titleId}
               >
                 <p className="badge">
-                  <time dateTime={announcement.createdAt}>{formatDay(announcement.createdAt)}</time>
+                  <time dateTime={announcement.createdAt}>{formatDay(announcement.createdAt, locale)}</time>
                 </p>
                 <h2 id={titleId} className="card-title">
                   <Link href={href}>{announcement.title}</Link>
@@ -61,13 +64,13 @@ export default function AnnouncementList({ announcements, highlightId, deleteAct
                 <p className="card-text preview">{announcement.content}</p>
                 <div className="card-footer">
                   <Link href={href} className="text-link">
-                    Read more<span className="visually-hidden">: {announcement.title}</span>
+                    {t("readMore")}<span className="visually-hidden">{t("readMoreFor", { title: announcement.title })}</span>
                     <span aria-hidden="true"> →</span>
                   </Link>
                   {isEditor && (
                     <div className="button-row">
                       <Link href={`${href}/edit`} className="button">
-                        Edit<span className="visually-hidden"> {announcement.title}</span>
+                        {t("edit")}<span className="visually-hidden">{t("editFor", { title: announcement.title })}</span>
                       </Link>
                       <DeleteAnnouncementButton
                         action={deleteAction.bind(null, announcement.id)}

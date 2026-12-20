@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Source_Serif_4 } from "next/font/google";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import * as AuthController from "@/controllers/AuthController";
@@ -46,15 +48,21 @@ export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const user = await headerUser();
+  // Week 12: the language from the cookie (i18n/request.ts); <html lang> follows it.
+  const locale = await getLocale();
+  const messages = await getMessages();
+  const t = await getTranslations("common");
   return (
-    <html lang="en" className={`${sourceSerif.variable} ${inter.variable}`}>
+    <html lang={locale} className={`${sourceSerif.variable} ${inter.variable}`}>
       <body>
-        <a href="#content" className="skip-link">Skip to content</a>
-        <SiteHeader user={user} />
-        <main id="content" className="page">
-          {children}
-        </main>
-        <SiteFooter />
+        <NextIntlClientProvider messages={messages}>
+          <a href="#content" className="skip-link">{t("skip")}</a>
+          <SiteHeader user={user} />
+          <main id="content" className="page">
+            {children}
+          </main>
+          <SiteFooter />
+        </NextIntlClientProvider>
       </body>
     </html>
   );

@@ -1,6 +1,8 @@
 "use client"; // Error boundaries must be Client Components
 
 import { Inter, Source_Serif_4 } from "next/font/google";
+import { NextIntlClientProvider } from "next-intl";
+import trMessages from "@/messages/tr.json";
 import Link from "next/link";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
@@ -25,8 +27,10 @@ const inter = Inter({
 
 export default function GlobalError({ retry }: { error: Error & { digest?: string }; retry: () => void }) {
   return (
-    <html lang="en" className={`${sourceSerif.variable} ${inter.variable}`}>
+    <html lang="tr" className={`${sourceSerif.variable} ${inter.variable}`}>
       <body>
+        {/* This page can't read the language cookie (it replaces the root layout), so it is Turkish, the default. */}
+        <NextIntlClientProvider locale="tr" messages={trMessages}>
         <title>Something went wrong | Alumnest</title>
         <SiteHeader />
         <main id="content" className="page">
@@ -38,6 +42,7 @@ export default function GlobalError({ retry }: { error: Error & { digest?: strin
           </StatusPage>
         </main>
         <SiteFooter />
+        </NextIntlClientProvider>
       </body>
     </html>
   );

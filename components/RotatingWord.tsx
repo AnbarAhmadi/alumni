@@ -2,19 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useTranslations } from "next-intl";
 
 // The second line of the hero headline: "Find your next <word>", where the word changes every
 // 2.5 seconds with a smooth slide-up and fade. EDIT THE WORDS AND THE TIMING HERE:
-const WORDS = ["mentor", "career", "opportunity", "friend"];
 const INTERVAL_MS = 2500;
-
-// Space is reserved for the longest word, so nothing around it moves when the word changes.
-const LONGEST = WORDS.reduce((a, b) => (b.length > a.length ? b : a));
 
 // - Screen readers get one fixed sentence with all the words, never the changing word.
 // - With prefers-reduced-motion the first word stays and nothing moves.
 // - Colours and fonts come from the site's variables (the accent colour for the word).
 export default function RotatingWord() {
+  const t = useTranslations("hero");
+  const WORDS = t.raw("words") as string[];
+  // Space is reserved for the longest word, so nothing around it moves when the word changes.
+  const LONGEST = WORDS.reduce((a, b) => (b.length > a.length ? b : a));
   const reducedMotion = useReducedMotion();
   const [index, setIndex] = useState(0);
 
@@ -22,7 +23,7 @@ export default function RotatingWord() {
     if (reducedMotion) return;
     const timer = setInterval(() => setIndex((i) => (i + 1) % WORDS.length), INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [reducedMotion]);
+  }, [reducedMotion, WORDS.length]);
 
   return (
     <span
@@ -34,9 +35,9 @@ export default function RotatingWord() {
         letterSpacing: "var(--heading-tracking)",
       }}
     >
-      <span className="visually-hidden">. Find your next {WORDS.slice(0, -1).join(", ")} or {WORDS.at(-1)}.</span>
+      <span className="visually-hidden">{t("srText")}</span>
       <span aria-hidden="true">
-        Find your next{" "}
+        {t("prefix")}{" "}
         <span style={{ display: "inline-grid", textAlign: "left", color: "var(--hero-word, var(--color-accent))" }}>
           <span style={{ gridArea: "1 / 1", visibility: "hidden" }}>{LONGEST}</span>
           <AnimatePresence initial={false}>

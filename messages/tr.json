@@ -1,0 +1,174 @@
+{
+  "meta": {
+    "home": "Ana sayfa | Alumnest"
+  },
+  "common": {
+    "skip": "İçeriğe geç"
+  },
+  "language": {
+    "label": "Dil",
+    "tr": "Türkçe",
+    "en": "English"
+  },
+  "nav": {
+    "home": "Ana sayfa",
+    "about": "Hakkında",
+    "announcements": "Duyurular",
+    "users": "Kullanıcılar",
+    "jobs": "İş ve Staj İlanları",
+    "myProfile": "Profilim",
+    "myApplications": "Başvurularım",
+    "admin": "Yönetim",
+    "login": "Giriş yap",
+    "register": "Kayıt ol"
+  },
+  "account": {
+    "menuFor": "Hesap menüsü: ",
+    "logout": "Çıkış yap"
+  },
+  "footer": {
+    "tagline": "Mezuniyetten sonra bağlantıda kalın. İstanbul Üniversitesi Yönetim Bilişim Sistemleri Bölümü'nün mezun platformu.",
+    "explore": "Keşfet",
+    "help": "Yardım",
+    "home": "Ana sayfa",
+    "about": "Hakkında",
+    "announcements": "Duyurular",
+    "jobs": "İş ve Staj İlanları",
+    "questions": "Sıkça sorulan sorular",
+    "forgotPassword": "Şifreni mi unuttun?",
+    "apiReference": "API belgeleri",
+    "copyright": "© {year} Yönetim Bilişim Sistemleri, İstanbul Üniversitesi"
+  },
+  "hero": {
+    "eyebrow": "Yönetim Bilişim Sistemleri · İstanbul Üniversitesi",
+    "title": "Mezuniyetten sonra bağlantıda kalın",
+    "lead": "Kullanıcılar, bölüm haberleri ve iş ilanları, tek yerde.",
+    "seeUsers": "Kullanıcıları gör",
+    "readAnnouncements": "Duyuruları oku",
+    "prefix": "Bir sonraki",
+    "words": [
+      "mentor",
+      "kariyer",
+      "fırsat",
+      "dost"
+    ],
+    "srText": "Bir sonraki mentor, kariyer, fırsat veya dost.",
+    "legendAlumni": "Mezun",
+    "legendStudents": "Öğrenci",
+    "legendNote": "— her nokta ağdaki bir üyedir",
+    "credit": "Fotoğraflar: İÜ SKS"
+  },
+  "stats": {
+    "label": "Alumnest rakamlarla",
+    "users": "Kullanıcı",
+    "announcements": "Duyuru",
+    "jobPostings": "İş ilanı"
+  },
+  "home": {
+    "announcementsTitle": "Son duyurular",
+    "announcementsText": "Bölümden haberler: etkinlikler, son tarihler ve değişiklikler, en yeniden eskiye.",
+    "allAnnouncements": "Tüm duyurular",
+    "noAnnouncements": "Henüz duyuru yok. İlkini siz paylaşın.",
+    "postAnnouncement": "Duyuru paylaş",
+    "jobsTitle": "Son iş ilanları",
+    "jobsText": "Mezunlarımız ve öğrencilerimizle paylaşılan fırsatlar. Başvurmak için giriş yapın.",
+    "seeAllJobs": "Tüm ilanlar",
+    "noJobs": "Henüz ilan yok.",
+    "unavailable": "Şu anda son rakamlar gösterilemiyor. Lütfen daha sonra tekrar deneyin.",
+    "questionsTitle": "Sıkça sorulan sorular",
+    "questions": [
+      {
+        "q": "Alumnest kimin için?",
+        "a": "İstanbul Üniversitesi Yönetim Bilişim Sistemleri Bölümü'nün mezunları ve şu anki öğrencileri için."
+      },
+      {
+        "q": "Nasıl hesap açarım?",
+        "a": "E-posta adresiniz ve bir şifreyle kayıt olun ya da Google ile giriş yapın. Mezun veya öğrenci seçin; mezunlar mezuniyet yılını da ekler."
+      },
+      {
+        "q": "Kullanıcıların listesini kim görebilir?",
+        "a": "Yalnızca giriş yapmış kişiler. Duyurular herkese açıktır."
+      },
+      {
+        "q": "Şifremi unuttum. Ne yapmalıyım?",
+        "a": "Giriş sayfasındaki “Şifreni mi unuttun?” bağlantısını kullanın. Size bir saat geçerli, yalnızca bir kez kullanılabilen bir bağlantı göndeririz."
+      },
+      {
+        "q": "İş ilanları nasıl çalışır?",
+        "a": "İlanlar yönetim panelinden eklenir. Giriş yaptığınızda İş ilanları sayfasından başvurabilir ve başvurularınızı takip edebilirsiniz."
+      },
+      {
+        "q": "Sırada ne var?",
+        "a": "Arama yapabileceğiniz bir mezun dizini, daha zengin profiller, mentorluk, etkinlikler, kariyer ve iletişim sayfaları."
+      }
+    ]
+  },
+  "announcements": {
+    "title": "Duyurular",
+    "pageTitle": "Duyurular | Alumnest",
+    "itemTitle": "{title} | Alumnest",
+    "notFoundTitle": "Sayfa bulunamadı | Alumnest",
+    "count": "{count, plural, one {# duyuru.} other {# duyuru.}}",
+    "post": "Duyuru paylaş",
+    "postSubmit": "Duyuruyu paylaş",
+    "empty": "Henüz duyuru yok.",
+    "emptyFirst": "Henüz duyuru yok. İlkini siz paylaşın.",
+    "added": "“{title}” eklendi.",
+    "posted": "Yayın tarihi",
+    "readMore": "Devamını oku",
+    "readMoreFor": ": {title}",
+    "edit": "Düzenle",
+    "editFor": " {title}",
+    "allAnnouncements": "Tüm duyurular",
+    "backToAnnouncement": "Duyuruya dön",
+    "changesSaved": "Değişiklikler kaydedildi.",
+    "editTitle": "Duyuruyu düzenle",
+    "editPageTitle": "Duyuruyu düzenle | Alumnest",
+    "editHint": "Yalnızca değiştirdiğiniz alanlar güncellenir; boş alanlar mevcut değerini korur.",
+    "saveChanges": "Değişiklikleri kaydet",
+    "saving": "Kaydediliyor…",
+    "form": {
+      "title": "Başlık",
+      "content": "İçerik",
+      "author": "Yazar (isteğe bağlı)",
+      "errorTitle": "Başlık",
+      "errorContent": "İçerik",
+      "errorAuthor": "Yazar"
+    }
+  },
+  "jobs": {
+    "title": "İş ve Staj İlanları",
+    "pageTitle": "İş ve Staj İlanları | Alumnest",
+    "summary": "Mezunlarımızdan {count, plural, one {# ilan} other {# ilan}}, en yeniden eskiye.",
+    "summaryFiltered": "{total} ilandan {count} tanesi gösteriliyor, en yeniden eskiye.",
+    "myApplications": "Başvurularım",
+    "empty": "Henüz ilan yok.",
+    "noMatches": "Bu filtrelere uyan ilan yok.",
+    "applied": "“{title}” ilanına başvurdunuz. İlan Başvurularım sayfasında.",
+    "alreadyNamed": "“{title}” ilanına zaten başvurdunuz. Hiçbir şey değişmedi.",
+    "already": "Bu ilana zaten başvurdunuz. Hiçbir şey değişmedi.",
+    "missing": "Bu ilan artık yok.",
+    "table": {
+      "title": "Başlık",
+      "company": "Şirket",
+      "city": "Şehir",
+      "postedBy": "Paylaşan",
+      "apply": "Başvur",
+      "applyFor": ": {title}, {company}",
+      "appliedButton": "Başvuruldu"
+    },
+    "filters": {
+      "button": "Filtreler",
+      "type": "Tür",
+      "typeAll": "Tümü",
+      "typeJob": "İş",
+      "typeInternship": "Staj",
+      "company": "Şirket",
+      "companyAll": "Tüm şirketler",
+      "city": "Şehir",
+      "cityAll": "Tüm şehirler",
+      "submit": "Sonuçları göster",
+      "clear": "Filtreleri temizle"
+    }
+  }
+}
