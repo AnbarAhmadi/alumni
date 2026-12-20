@@ -36,3 +36,6 @@ postman
 # Docker files themselves
 docker-compose.yml
 .dockerignore
+
+# full-size campus photos (the optimised WebP copies are in public/campus/)
+campus-originals

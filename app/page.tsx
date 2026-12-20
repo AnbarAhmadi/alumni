@@ -3,8 +3,12 @@ import Link from "next/link";
 import { connection } from "next/server";
 import * as HomeController from "@/controllers/HomeController";
 import { formatDay } from "@/components/AnnouncementDetails";
-import CountUp from "@/components/CountUp";
+import CampusSlideshow from "@/components/CampusSlideshow";
+import HeaderOffset from "@/components/HeaderOffset";
 import EmptyState from "@/components/EmptyState";
+import HeroStats from "@/components/HeroStats";
+import NetworkBackground from "@/components/NetworkBackground";
+import RotatingWord from "@/components/RotatingWord";
 
 export const metadata: Metadata = {
   title: "Home | Alumnest",
@@ -48,48 +52,39 @@ const QUESTIONS = [
 export default async function Home() {
   // The numbers and lists change at runtime, so render on every request.
   await connection();
-  const { ok, data } = await HomeController.overview();
+  const [{ ok, data }, members] = await Promise.all([HomeController.overview(), HomeController.memberCounts()]);
 
   return (
     <>
-      <section className="hero" aria-labelledby="home-title">
+      {/* The campus photos are the hero's background; full width, with the page gutter inside. */}
+      <section
+        className="hero hero-photo full-bleed"
+        aria-labelledby="home-title"
+        style={{ position: "relative", isolation: "isolate" }}
+      >
+        <CampusSlideshow />
+        <HeaderOffset />
+        <NetworkBackground alumni={members?.alumni ?? 0} others={members?.others ?? 0} />
         <p className="eyebrow">Management Information Systems · Istanbul University</p>
-        <h1 id="home-title">Stay connected after graduation</h1>
+        <h1 id="home-title">
+          Stay connected after graduation
+          <RotatingWord />
+        </h1>
         <p className="lead">Users, department news and job postings, in one place.</p>
         <div className="button-row">
           <Link href="/users" className="button primary">See all users</Link>
           <Link href="/announcements" className="button">Read announcements</Link>
         </div>
+        <p className="hero-legend">
+          <span aria-hidden="true" style={{ color: "#E8737B" }}>●</span> Alumni{" "}
+          <span aria-hidden="true" style={{ color: "#FFFFFF" }}>●</span> Students — each dot is a member of the network
+        </p>
       </section>
+
+      {ok && data && <HeroStats users={data.counts.users} announcements={data.counts.announcements} jobPostings={data.counts.jobPostings} />}
 
       {ok && data ? (
         <>
-          <section className="feature home-section" aria-labelledby="numbers-title">
-            <div className="feature-text">
-              <h2 id="numbers-title" className="home-section-title">One place for the department</h2>
-              <p>Graduates and students keep their details here, so you can see who studied with you and where they are now.</p>
-              <Link href="/users" className="text-link">
-                Find a graduate<span aria-hidden="true"> →</span>
-              </Link>
-            </div>
-            <div className="feature-card">
-              <dl className="stats">
-                <div className="stat">
-                  <dt>Users</dt>
-                  <dd><CountUp value={data.counts.users} /></dd>
-                </div>
-                <div className="stat">
-                  <dt>Announcements</dt>
-                  <dd><CountUp value={data.counts.announcements} /></dd>
-                </div>
-                <div className="stat">
-                  <dt>Job postings</dt>
-                  <dd><CountUp value={data.counts.jobPostings} /></dd>
-                </div>
-              </dl>
-            </div>
-          </section>
-
           <section className="feature home-section" aria-labelledby="latest-announcements-title">
             <div className="feature-text">
               <h2 id="latest-announcements-title" className="home-section-title">Latest announcements</h2>

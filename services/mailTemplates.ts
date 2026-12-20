@@ -1,15 +1,17 @@
 // The look of every mail (Week 11): a plain-text part and a small HTML part. Email clients
 // ignore stylesheets and CSS variables, so the HTML uses inline styles with the BRAND.md
 // colours written out (this is the one place outside globals.css where they are).
+// Week 12: burgundy (--brand #550001 in globals.css). Mail clients have no :hover, so the
+// hover shade (#3D0001) and the tint (#F5E6E7) of the site are not used here.
 // Everything typed by a person is HTML-escaped.
 
 const BRAND = {
   page: "#F9F8F6", // page background
   surface: "#FFFFFF", // the card
   text: "#171417", // body text (18.28:1 on white)
-  navy: "#13426F", // the wordmark, headings and the button (white on it 10.31:1)
-  accent: "#0254A5", // links and the card's top bar (7.46:1 on white)
-  muted: "#6B6B6B", // small print (5.33:1 on white)
+  navy: "#550001", // the wordmark, headings and the button (white on it 15.14:1)
+  accent: "#550001", // links and the card's top bar (15.14:1 on white)
+  muted: "#686868", // small print (5.57:1 on white)
   line: "#F0E9E1", // the card border
 };
 const SERIF = "'Source Serif 4', Georgia, 'Times New Roman', serif";

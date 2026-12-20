@@ -3,15 +3,22 @@
    spacing and radius are always var(--...). Thin borders instead of shadows. */
 
 :root {
+  /* The brand colour, defined once (Week 12: burgundy instead of blue). Everything below
+     that was blue uses these through --color-navy, --color-accent and --color-pale. */
+  --brand: #550001;               /* burgundy: headings, buttons, links, the footer, focus rings */
+  --brand-hover: #3D0001;         /* a darker burgundy for hover */
+  --brand-tint: #F5E6E7;          /* a light burgundy tint for soft backgrounds (the label pill, notices) */
+
   /* Colour (BRAND.md). Contrast ratios are WCAG 2.1, against the background named. */
   --color-page: #F9F8F6;          /* page background (under a faint grain) */
   --color-surface: #FFFFFF;       /* cards, the header, inputs, tables */
-  --color-pale: #EAEBF8;          /* pale panels, badges, notices, soft highlights */
+  --color-pale: var(--brand-tint); /* pale panels, badges, notices, soft highlights */
   --color-text: #171417;          /* body text: 17.22:1 on page, 18.28:1 on white, 15.44:1 on pale */
-  --color-navy: #13426F;          /* headings, primary buttons, footer, dark feature cards: 9.72:1 on page; white on it 10.31:1 */
-  --color-accent: #0254A5;        /* links, the current menu item, selected items, focus rings: 7.03:1 on page, 7.46:1 on white */
+  --color-navy: var(--brand);     /* headings, primary buttons, footer, dark feature cards: 14.3:1 on page; white on it 15.2:1 */
+  --color-accent: var(--brand);   /* links, the current menu item, selected items, focus rings: 14.3:1 on page, 15.2:1 on white */
+  --color-accent-hover: var(--brand-hover); /* buttons and the sign-up pill while hovered: white on it 17.5:1 */
   --color-secondary: #222222;     /* secondary text (leads, card text): 14.99:1 on page */
-  --color-muted: #6B6B6B;         /* muted text (hints, meta, table headers): 5.02:1 on page, 5.33:1 on white, 4.50:1 on pale */
+  --color-muted: #686868;         /* muted text (hints, meta, table headers): 5.25:1 on page, 5.57:1 on white, 4.61:1 on the brand tint */
   --color-placeholder: #969696;   /* input placeholders only: 2.96:1 on white (below AA; never for real text) */
   --color-line: #F0E9E1;          /* dividers and card borders (decoration only) */
   --color-input-border: #8A8A8A;  /* input borders: 3.45:1 on white (non-text, at least 3:1) */
@@ -286,7 +293,7 @@ a:hover {
 
 .site-nav a[href="/register"]:hover,
 .site-nav a[href="/register"][aria-current="page"] {
-  background: var(--color-accent);
+  background: var(--color-accent-hover);
   color: var(--color-on-dark);
 }
 
@@ -669,10 +676,10 @@ a:hover {
   color: var(--color-danger);
 }
 
-/* One hover style for every button: it fills with the accent, with white text (7.46:1). */
+/* One hover style for every button: it fills with the darker brand colour, with white text (17.5:1). */
 .button:hover {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
+  border-color: var(--color-accent-hover);
+  background: var(--color-accent-hover);
   color: var(--color-on-dark);
 }
 

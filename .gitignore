@@ -27,3 +27,6 @@ logs/
 # uploaded files: the app has no uploads yet; if it gets them, they never go into git
 /uploads/
 /public/uploads/
+
+# full-size campus photos: the optimised WebP copies are in public/campus/
+/campus-originals/
