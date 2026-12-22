@@ -14,47 +14,50 @@ Back to [README.md](README.md)
 
 ## Look: "bright editorial" (Week 11)
 
-Airy and mostly flat: a warm off-white page with a faint grain, white cards with thin borders instead of shadows, navy serif headlines, and one blue accent for everything you can act on.
+Airy and mostly flat: a warm off-white page with a faint grain, white cards with thin borders instead of shadows, burgundy serif headlines, and the same burgundy for everything you can act on (Week 12; before that navy and blue).
 
 ---
 
 ## Colour
 
-| Name | Hex | What it is for |
-| --- | --- | --- |
-| Page | `#F9F8F6` | Page background, under a faint grain (grey SVG noise at about 4.5% opacity) |
-| Surface | `#FFFFFF` | Cards, the header, inputs and tables |
-| Pale | `#EAEBF8` | Pale panels, badges (tags), notices, soft highlights, large feature cards |
-| Text | `#171417` | Body text |
-| Navy | `#13426F` | Headings, primary buttons, the footer and dark feature cards |
-| Accent | `#0254A5` | Links, the current or selected item, focus rings, the hover of every button |
-| Secondary | `#222222` | Secondary text: leads, card text, answers |
-| Muted | `#6B6B6B` | Muted text: hints, dates, table headers, "or" |
-| Placeholder | `#969696` | Input placeholders only |
-| Line | `#F0E9E1` | Dividers and card borders (decoration only) |
-| Input border | `#8A8A8A` | Borders of inputs, selects and the empty state |
-| Disabled | `#CCCCCC` | Disabled buttons and inputs |
-| Danger | `#B3261E` | Delete buttons and error messages |
+The values are the tokens at the top of `app/globals.css`. One brand colour, burgundy, since Week 12.
 
-No other colours are used. The old green, gold, paper and ink colours of Week 9 are gone everywhere (pages, error pages and mails).
+| Name | Hex | Token | What it is for |
+| --- | --- | --- | --- |
+| Burgundy | `#550001` | `--brand` (also `--color-navy` and `--color-accent`, names kept from Week 11) | Headings, primary buttons, links, the current or selected item, focus rings, the footer, dark feature cards, the development banner |
+| Burgundy dark | `#3D0001` | `--brand-hover`, `--color-accent-hover` | The hover of every button |
+| Burgundy tint | `#F5E6E7` | `--brand-tint`, `--color-pale` | Pale panels, badges (tags), notices, soft highlights, footer links |
+| Page | `#F9F8F6` | `--color-page` | Page background, under a faint grain (grey SVG noise at about 4.5% opacity) |
+| Surface | `#FFFFFF` | `--color-surface`, `--color-on-dark` | Cards, the header, inputs, tables; text on burgundy and on the hero photo |
+| Text | `#171417` | `--color-text` | Body text |
+| Secondary | `#222222` | `--color-secondary` | Secondary text: leads, card text, answers |
+| Muted | `#686868` | `--color-muted` | Hints, dates, table headers, "or" |
+| Placeholder | `#969696` | `--color-placeholder` | Input placeholders only |
+| Line | `#F0E9E1` | `--color-line` | Dividers and card borders (decoration only) |
+| Input border | `#8A8A8A` | `--color-input-border` | Borders of inputs, selects and the empty state |
+| Disabled | `#CCCCCC` | `--color-disabled` | Disabled buttons and inputs |
+| Danger | `#B3261E` | `--color-danger` | Delete buttons and error messages |
+
+Outside the tokens there are three more: **Rose** `#E8737B` (the Beta pill and the alumni dots of the hero network), `#111111` (header text) and black (the overlay on the hero photos). The old navy, blue, green, gold, paper and ink colours are no longer used.
 
 Contrast (WCAG 2.1; normal text needs at least 4.5:1, large text and UI borders 3:1):
 
 | Pair | Ratio | Use |
 | --- | --- | --- |
-| Text on page / white / pale | 17.22 / 18.28 / 15.44 | All body text |
-| Navy on page / white / pale | 9.72 / 10.31 / 8.71 | Headings, the secondary button, tags |
-| White on navy | 10.31 | Primary buttons, the footer, dark feature cards |
-| Pale on navy | 8.71 | Footer links and small print |
-| Accent on page / white / pale | 7.03 / 7.46 / 6.30 | Links and the current menu item |
-| White on accent | 7.46 | Every button on hover |
+| Text on page / white / tint | 17.22 / 18.28 / 15.11 | All body text |
+| Burgundy on page / white / tint | 14.27 / 15.14 / 12.52 | Headings, links, the secondary button, tags |
+| White on burgundy | 15.14 | Primary buttons, the footer, dark feature cards, the banner |
+| Tint on burgundy | 12.52 | Footer links and small print |
+| White on burgundy dark | 17.52 | Every button on hover |
 | Secondary on page / white | 14.99 / 15.91 | Leads and card text |
-| Muted on page / white | 5.02 / 5.33 | Hints, dates, table headers |
-| Muted on pale | **4.50** | Just at the AA limit: avoid muted text on pale panels; use secondary there |
+| Muted on page / white / tint | 5.25 / 5.57 / 4.61 | Hints, dates, table headers |
 | Danger on page / white | 6.16 / 6.54 | Errors and delete buttons |
+| Header text `#111111` on page / white | 17.79 / 18.88 | The header |
 | Input border on white | 3.45 | Input outlines (non-text, at least 3:1) |
 | Placeholder on white | **2.96** | **Below AA.** Placeholders only, never the only label or hint (every field has a label above it) |
-| Accent or muted on navy | 1.38 / 1.93 | **Never.** On navy, text and focus rings are white or pale |
+| Rose on white / page | **2.93 / 2.76** | **Below AA.** The Beta pill has this problem on light pages |
+| Rose on burgundy | 5.17 | Passes |
+| Muted on burgundy | 2.72 | **Never.** On burgundy, text and focus rings are white or tint |
 | Line on page | 1.13 | Decoration only, never the only edge of a control |
 
 ---
@@ -92,7 +95,7 @@ Plain, specific and calm. Say what the page does and what to do next.
 
 ## Mark
 
-The wordmark is the word **Alumnest**, set in the heading font (Source Serif 4, weight 400) in navy (white in the footer). There is no separate logo or icon.
+The header shows the Istanbul University logo (`public/iu-logo.png`) beside a three-line wordmark, **ISTANBUL / UNIVERSITY / ALUMNI** (Source Serif 4 bold and regular, then Inter), with a small rose "Beta" pill. "ALUMNI" is burgundy, and the whole mark turns white over the hero photo. The footer shows the word **Alumnest** in Source Serif 4, white on burgundy. The product name in titles and mails stays Alumnest.
 
 ---
 
@@ -111,6 +114,7 @@ Motion is subtle. It helps the eye follow what changed and never gets in the way
   - **Page entrance:** the content fades in and rises 8 px.
   - **Hover and press:** a card lifts 2 px, a link's underline slides in, and a button changes colour and shrinks to 98% while it is pressed.
   - **List entrance:** cards and table rows appear one after another, 50 ms apart, in at most 6 steps. The numbers on the homepage count up once when they first appear.
-- **Never:** nothing loops, nothing moves on its own once the page has settled, nothing shifts the layout, and there are no shadows. The grain is a still image.
+- **Never:** nothing shifts the layout and there are no box shadows. The grain is a still image. Outside the homepage hero, nothing loops or moves on its own once the page has settled.
+- **The homepage hero (Week 12)** is the exception: the campus photos crossfade with a slow zoom, the headline's last word rotates, and the network dots drift with a soft glow.
 - **Reduced motion:** people who ask their system for less motion (`prefers-reduced-motion: reduce`) get no movement at all. Colours still change, instantly.
 
